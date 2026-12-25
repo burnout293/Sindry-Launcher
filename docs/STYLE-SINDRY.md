@@ -47,6 +47,9 @@ défaut), **Encre**, **Couleurs du fond**.
   suivre `addCrossWindowBlurEnabledListener` et passer au voile épais.
 - **Longues listes et lecture : voile à 68 %** en Verre flouté. À 46 %, le texte secondaire devient
   difficile à lire sur un fond d'écran clair.
+- **Verre au-dessus d'une image ou d'une vidéo de l'application** : Android ne floute que ce qui est
+  derrière la fenêtre. Dessiner une petite copie floutée de l'image, puis le voile `#080B14` à 68 %.
+  Modèle : `ui/Backdrop.kt` de Sindry Wallpapers.
 - Destruction : `#C93A36`, seulement pour une corbeille ou une suppression.
 - Message bref : fond `#F4F6F8`, texte `#16202B`.
 
@@ -70,6 +73,8 @@ Titres avec une majuscule au début seulement.
 
 - Arrondis : bouton 9 dp, liste de valeurs 8, image 10, carte 12, petite tuile 13, puce 22,
   haut de feuille 20. Champ de saisie et interrupteur entièrement ronds.
+- Curseur : rail de 4 dp couleur `rule`, partie active blanche dans les trois apparences, bouton
+  rond de 22 dp couleur `accent`. Modèle : `ui/Controls.kt` de Sindry Wallpapers.
 - Marges : 18 dp sur les côtés, 8 dp entre les boutons et les puces.
 - Cible tactile : 44 dp au moins.
 - Listes : filets fins entre les lignes, pas une carte par ligne.
@@ -94,8 +99,8 @@ Tutoiement, verbes d'action, phrases courtes. Le bouton dit ce qu'il fait, le me
 ## Par application
 
 - **Sindry Launcher** : référence, rien à changer. Ses pages restent à 46 %, validées telles quelles.
-- **Sindry Wallpapers** : à aligner, habillage seulement (couleurs, formes, icônes, réglage
-  d'apparence). Fonds animés, gestes et fonctions restent identiques. Maquette validée d'abord.
+- **Sindry Wallpapers** : alignée depuis la 0.2.0, habillage seulement. Poignées de découpe et cadre
+  de sélection de la couleur `accent` : blancs en Verre flouté, jaunes en Encre.
 - **Sindry Explorer** : tuiles et listes dans ce style, sans les couleurs de FX. La page Web Access
   ouverte sur l'ordinateur suit aussi cette charte et ses trois apparences, avec un bureau complet
   (fenêtres, barre des tâches, menu).
