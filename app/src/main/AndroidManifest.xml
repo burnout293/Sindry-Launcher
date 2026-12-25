@@ -4,6 +4,8 @@
 
     <!-- News and search suggestions. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The articles chosen by Sindry News, which only apps signed with the same key can read. -->
+    <uses-permission android:name="io.github.burnout293.news.READ" />
     <!-- Search; both are asked for only when used. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />

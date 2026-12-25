@@ -18,6 +18,7 @@ import io.github.burnout293.launcher.home.Magnet
 import io.github.burnout293.launcher.icons.IconPacks
 import io.github.burnout293.launcher.news.Article
 import io.github.burnout293.launcher.news.Rss
+import io.github.burnout293.launcher.news.answerWithin
 import io.github.burnout293.launcher.search.Calculator
 import io.github.burnout293.launcher.search.WebSuggestions
 import io.github.burnout293.launcher.search.match
@@ -26,6 +27,9 @@ import io.github.burnout293.launcher.search.phoneMatches
 import io.github.burnout293.launcher.ui.Look
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -265,6 +269,17 @@ class NewsTest {
         val mixed = Rss.mix(listOf(list("a", 1000, 6), list("b", 500, 3), list("b", 500, 3)))
         assertEquals(9, mixed.size)
         assertEquals(listOf("a", "a", "b", "a", "a", "b", "a", "a", "b"), mixed.map { it.source })
+    }
+
+    @Test fun `sindry news absent, empty or too slow leaves the standard feed`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob())
+        val one = Article("Un", "A", "https://a.fr/1", 1)
+        assertNull(scope.answerWithin(5_000) { null })
+        assertNull(scope.answerWithin(5_000) { emptyList() })
+        val start = System.nanoTime()
+        assertNull(scope.answerWithin(100) { Thread.sleep(3_000); listOf(one) })
+        assertTrue("a blocked read is not waited for", System.nanoTime() - start < 2_000_000_000)
+        assertEquals("a link given twice is kept once", listOf(one), scope.answerWithin(5_000) { listOf(one, one.copy(title = "Bis")) })
     }
 }
 

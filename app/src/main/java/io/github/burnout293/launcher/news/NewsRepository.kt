@@ -2,7 +2,10 @@ package io.github.burnout293.launcher.news
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import java.io.File
 import java.io.IOException
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -34,13 +38,21 @@ data class NewsState(
  * The page on the left. The launcher only displays articles: choosing themes and sources is the
  * job of Sindry News. Until it is installed, a fixed mix of French media is used.
  *
- * What Sindry News will have to provide is described in docs/SINDRY-NEWS.md.
+ * What Sindry News provides is described in docs/SINDRY-NEWS.md.
  */
 class NewsRepository(private val context: Context, private val scope: CoroutineScope) {
     private val cache = File(context.cacheDir, "news.json")
     private val format = ListSerializer(Article.serializer())
     private val json = Json { ignoreUnknownKeys = true }
     private var readAt = 0L
+    private var watching = false
+
+    /** The choices or the articles of Sindry News changed: they are read again the next time the page appears. */
+    private val changes = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            readAt = 0L
+        }
+    }
 
     private val _state = MutableStateFlow(NewsState())
     val state: StateFlow<NewsState> = _state.asStateFlow()
@@ -70,7 +82,8 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
         if (_state.value.loading || (!force && now - readAt < FRESH_MS && _state.value.articles.isNotEmpty())) return
         _state.update { it.copy(loading = true, failed = false) }
         scope.launch {
-            val chosen = withContext(Dispatchers.IO) { fromSindryNews() }
+            val chosen = scope.answerWithin(PATIENCE_MS) { fromSindryNews() }
+            if (chosen != null) watch()
             val articles = chosen ?: standard()
             if (articles.isEmpty()) {
                 _state.update { it.copy(loading = false, failed = true) }
@@ -108,9 +121,19 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
         }
     }
 
+    private fun watch() {
+        if (watching) return
+        try {
+            context.contentResolver.registerContentObserver(FEED, true, changes)
+            watching = true
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Sindry News cannot be watched", e) // Uninstalled in the meantime, for example.
+        }
+    }
+
     /** Null when Sindry News is absent or does not answer. */
     private fun fromSindryNews(): List<Article>? = try {
-        context.contentResolver.query(Uri.parse("content://$SINDRY_NEWS.feed/articles"), null, null, null, null)?.use { rows ->
+        context.contentResolver.query(FEED, null, null, null, null)?.use { rows ->
             fun column(name: String) = rows.getColumnIndexOrThrow(name)
             val list = ArrayList<Article>()
             while (rows.moveToNext()) {
@@ -129,7 +152,11 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
     companion object {
         private const val TAG = "News"
         private const val FRESH_MS = 15 * 60_000L
+
+        /** Sindry News may take 15 seconds the first time. */
+        private const val PATIENCE_MS = 20_000L
         const val SINDRY_NEWS = "io.github.burnout293.news"
+        private val FEED: Uri = Uri.parse("content://$SINDRY_NEWS.feed/articles")
 
         /** Where to download Sindry News. Empty until it exists: the invitation then stays hidden. */
         const val SINDRY_NEWS_PAGE = ""
@@ -141,4 +168,13 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
             "Le Figaro" to "https://www.lefigaro.fr/rss/figaro_actualites.xml",
         )
     }
+}
+
+/**
+ * What [read] gives, without a link twice (the page needs them to be unique), or null when it gives
+ * nothing in time. A question to another app cannot be interrupted, so it is left behind, not waited for.
+ */
+internal suspend fun CoroutineScope.answerWithin(limit: Long, read: () -> List<Article>?): List<Article>? {
+    val answer = async(Dispatchers.IO) { read() }
+    return withTimeoutOrNull(limit) { answer.await() }?.distinctBy { it.link }?.ifEmpty { null }
 }

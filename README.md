@@ -12,7 +12,7 @@ catégories, un glissé différent dans chaque direction. Usage personnel, sans 
 | **Gestes** | double appui, un ou deux doigts vers le haut ou le bas, tous réglables, dont verrouiller l'écran |
 | **Applications** | rangées seules par catégorie, catégories modifiables, une application dans autant de catégories qu'on veut |
 | **Recherche** | contacts, applications et leurs raccourcis, web, calculs, réglages du téléphone |
-| **Actualités** | page de gauche, fil standard en attendant Sindry News ([contrat](docs/SINDRY-NEWS.md)) |
+| **Actualités** | page de gauche, articles de Sindry News si elle est installée, sinon fil standard ([contrat](docs/SINDRY-NEWS.md)) |
 | **Icônes** | packs du Play Store, blanc automatique pour les autres, forme, pastilles, choix appli par appli |
 | **Et aussi** | applications cachées derrière l'empreinte, sauvegarde dans un fichier, trois styles |
 

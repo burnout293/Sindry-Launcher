@@ -1,9 +1,11 @@
-# Ce que Sindry News devra fournir au launcher
+# Ce que Sindry News fournit au launcher
 
 La page d'actualités fait partie de Sindry Launcher. Sindry News choisit **quoi** afficher
 (thèmes, sources préférées ou bloquées), le launcher s'occupe de l'affichage.
 
-Sans Sindry News, ou si elle ne répond pas, le launcher utilise son fil standard.
+Sans Sindry News, si elle ne renvoie aucun article ou si elle ne répond pas en 20 secondes, le
+launcher utilise son fil standard. Quand elle signale un changement (`notifyChange`), il relit ses
+articles à la prochaine ouverture de la page.
 
 ## Le contrat
 
@@ -26,7 +28,7 @@ Une ligne par article, déjà triée et filtrée, dans l'ordre d'affichage :
 
 ## Protéger ces données
 
-Les thèmes choisis en disent long sur quelqu'un. Le fournisseur devra exiger une permission de
+Les thèmes choisis en disent long sur quelqu'un. Le fournisseur exige une permission de
 niveau `signature` : seules les applications signées avec **la même clé** pourront le lire.
 Sindry Launcher et Sindry Wallpapers partagent déjà la leur.
 
@@ -39,7 +41,7 @@ Sindry Launcher et Sindry Wallpapers partagent déjà la leur.
     android:readPermission="io.github.burnout293.news.READ" />
 ```
 
-Le launcher devra alors déclarer `<uses-permission android:name="io.github.burnout293.news.READ" />`.
+Le launcher déclare `<uses-permission android:name="io.github.burnout293.news.READ" />` depuis la 0.1.2.
 
 ## Quand Sindry News sera téléchargeable
 
