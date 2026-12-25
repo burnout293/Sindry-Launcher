@@ -97,7 +97,8 @@ Tutoiement, verbes d'action, phrases courtes. Le bouton dit ce qu'il fait, le me
 - **Sindry Wallpapers** : à aligner, habillage seulement (couleurs, formes, icônes, réglage
   d'apparence). Fonds animés, gestes et fonctions restent identiques. Maquette validée d'abord.
 - **Sindry Explorer** : tuiles et listes dans ce style, sans les couleurs de FX. La page Web Access
-  ouverte sur l'ordinateur suit Sindry OS : c'est le choix de l'utilisateur.
+  ouverte sur l'ordinateur suit aussi cette charte et ses trois apparences, avec un bureau complet
+  (fenêtres, barre des tâches, menu).
 - **Sindry News** : même présentation des articles que la page d'actualités du launcher
   (`ui/NewsPage.kt`) : on passe de l'une à l'autre sans changer d'univers.
 
