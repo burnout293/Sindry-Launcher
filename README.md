@@ -1,0 +1,93 @@
+# Sindry Launcher
+
+Un écran d'accueil Android à ta façon : disposition libre, une application dans plusieurs
+catégories, un glissé différent dans chaque direction. Usage personnel, sans compte ni publicité.
+
+## Ce qu'il fait
+
+| | |
+|---|---|
+| **Accueil** | six dispositions : Cadre (placement libre, widgets), Arc, Fleur, Grille, Minimaliste, Sans menu (toutes les applications sur l'accueil) |
+| **Glisser sur une icône** | une action par direction : application, raccourci interne, groupe, action du launcher |
+| **Gestes** | double appui, un ou deux doigts vers le haut ou le bas, tous réglables, dont verrouiller l'écran |
+| **Applications** | rangées seules par catégorie, catégories modifiables, une application dans autant de catégories qu'on veut |
+| **Recherche** | contacts, applications et leurs raccourcis, web, calculs, réglages du téléphone |
+| **Actualités** | page de gauche, fil standard en attendant Sindry News ([contrat](docs/SINDRY-NEWS.md)) |
+| **Icônes** | packs du Play Store, blanc automatique pour les autres, forme, pastilles, choix appli par appli |
+| **Et aussi** | applications cachées derrière l'empreinte, sauvegarde dans un fichier, trois styles |
+
+## Installer
+
+1. Ouvre le fichier `.apk` sur le téléphone.
+2. Au premier lancement, la **mise en route** propose chaque étape : accueil par défaut, pack
+   d'icônes, pastilles, verrouillage, contacts. Toutes sont facultatives.
+
+**« Paramètre restreint »** : depuis Android 13, une application installée hors du Play Store ne
+peut pas activer l'accès aux notifications ni l'accessibilité tout de suite. Ouvre *Infos de
+l'application*, touche ⋮ en haut à droite, puis **Autoriser les paramètres restreints**.
+
+**« Application non installée »** : certains téléphones refusent une application hors du Play Store
+qui déclare un service d'accessibilité ou un accès aux notifications. La **version légère** n'a ni
+l'un ni l'autre : tout y est, sauf le verrouillage par un geste et les pastilles. Les deux versions
+ont la même signature : on passe de l'une à l'autre sans désinstaller, donc sans perdre ses réglages.
+
+Pour revenir à ton ancien launcher : *Paramètres > Applications par défaut > Application d'accueil*.
+
+## Ranger l'accueil
+
+| Pour | Fais |
+|---|---|
+| **Déplacer** une icône ou un widget | maintiens-le, puis glisse sans relâcher |
+| **Ouvrir son menu** | maintiens, puis relâche sans bouger |
+| **Le retirer** | glisse-le jusqu'au bord haut ou bas : le bord devient une *Corbeille*, relâche dedans |
+| **Changer la taille** d'un widget | maintiens, relâche, puis tire un des quatre côtés. Touche à côté pour finir |
+| **Garder le même écart** | dans une colonne ou une rangée, l'icône s'accroche au même écart que ses voisines ; des repères montrent les écarts égaux |
+| **Tout régulariser d'un coup** | maintiens un endroit vide > *Ranger l'accueil* > *Espacer régulièrement* (annulable). Un grand vide laissé entre deux groupes est conservé |
+
+Le placement libre, les widgets et l'espacement concernent la disposition *Cadre* ; les autres
+rangent les icônes toutes seules, dans l'ordre que tu leur donnes.
+
+## Autorisations
+
+| Autorisation | Pour quoi | Obligatoire |
+|---|---|---|
+| Accessibilité | verrouiller l'écran sans perdre l'empreinte. Le service ne lit rien à l'écran | non |
+| Accès aux notifications | compter les notifications. Leur contenu n'est ni lu ni gardé | non |
+| Contacts, téléphone | la recherche, et l'appel direct si tu l'actives | non |
+| Internet | actualités et suggestions de recherche. Rien d'autre | |
+
+## Avec Sindry Wallpapers
+
+- Le geste « Fond suivant » change de fond. Dans Sindry Wallpapers, le réglage *Double appui* doit
+  rester sur « Passer au fond suivant » : c'est par lui que le launcher passe.
+- Le double appui du launcher ne change plus le fond par accident.
+- Le style « Couleurs du fond » prend la teinte du fond en place.
+
+## Construire
+
+JDK 17 ou plus récent et SDK Android.
+
+```bash
+./gradlew assembleDebug        # essai
+./gradlew assembleRelease      # version signée, avec release.jks et keystore.properties
+./gradlew assembleLight        # version légère, sans accessibilité ni notifications
+./gradlew testDebugUnitTest lintDebug
+```
+
+La clé de signature est **la même** que celle de Sindry Wallpapers. Elle n'est jamais dans les
+sources : garde-la à part, sans elle une mise à jour ne s'installe plus.
+
+## Le code
+
+| Dossier | Rôle |
+|---|---|
+| `home/` | placement des icônes (`Placement.kt`), alignement et écarts (`Magnet.kt`), gestes (`HomeGestures.kt`), widgets |
+| `apps/` | applications installées, catégories automatiques, raccourcis |
+| `icons/` | packs d'icônes et dessin des icônes |
+| `search/`, `news/` | recherche, fil d'actualités |
+| `system/` | verrouillage, pastilles, lien avec le fond d'écran |
+| `ui/` | navigation entre les pages (`Shell.kt`), écrans et panneaux |
+| `data/` | toute la configuration, dans un seul fichier JSON |
+
+Composants : AndroidX et Kotlin (Apache 2.0), icônes [Lucide](licences/Lucide-ISC.txt) (ISC),
+police [Archivo](licences/Archivo-OFL.txt) (OFL 1.1).

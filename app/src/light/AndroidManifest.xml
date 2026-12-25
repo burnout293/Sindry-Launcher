@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Some phones refuse apps from outside the Play Store that declare these two services.
+     This version does without them: no locking gesture, no badges. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service
+            android:name=".system.LockService"
+            tools:node="remove" />
+        <service
+            android:name=".system.BadgeService"
+            tools:node="remove" />
+    </application>
+</manifest>

@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sindry Launcher</string>
+
+    <!-- General -->
+    <string name="open">Ouvrir</string>
+    <string name="done">Terminé</string>
+    <string name="back">Retour</string>
+    <string name="show">Montrer</string>
+    <string name="chosen">Choisi</string>
+    <string name="settings">Réglages</string>
+    <string name="search">Recherche</string>
+    <string name="erase">Effacer</string>
+    <string name="filter">Filtrer la liste</string>
+    <string name="allow">Autoriser</string>
+    <string name="refresh">Actualiser</string>
+    <string name="apps">Applications</string>
+    <string name="groups">Groupes</string>
+    <string name="web">Web</string>
+    <string name="contacts">Contacts</string>
+
+    <!-- Messages -->
+    <string name="app_gone">%1$s n’est plus disponible</string>
+    <string name="app_missing">Cette application n’est plus installée</string>
+    <string name="app_missing_short">Application absente</string>
+    <string name="nothing_opens">Aucune application ne peut faire ça sur ce téléphone</string>
+    <string name="shortcut_gone">Ce raccourci n’existe plus</string>
+    <string name="shortcut_needs_default">Android ne donne les raccourcis des applications qu’à l’accueil par défaut. Choisis Sindry Launcher dans la mise en route.</string>
+    <string name="no_drawer">Cette disposition n’a pas de menu : tout est sur l’accueil</string>
+    <string name="news_off">La page d’actualités est désactivée dans les réglages</string>
+    <string name="shade_failed">Android a refusé d’ouvrir les notifications</string>
+    <string name="next_needs_wallpapers">Mets d’abord un fond de Sindry Wallpapers</string>
+    <string name="lock_absent">La version légère ne sait pas verrouiller l’écran</string>
+    <string name="lock_unsupported">Verrouiller par un geste demande Android 9</string>
+    <string name="lock_first">Active d’abord le verrouillage</string>
+
+    <!-- Actions -->
+    <string name="action_none">Rien</string>
+    <string name="action_lock">Verrouiller l’écran</string>
+    <string name="action_drawer">Ouvrir les applications</string>
+    <string name="action_search">Ouvrir la recherche</string>
+    <string name="action_news">Ouvrir les actualités</string>
+    <string name="action_shade">Ouvrir les notifications</string>
+    <string name="action_next">Fond suivant (Sindry Wallpapers)</string>
+    <string name="action_settings">Réglages du launcher</string>
+    <string name="action_group">Groupe %1$s</string>
+    <string name="launcher_actions">Actions du launcher</string>
+    <string name="inside_apps">Dans les applications</string>
+
+    <!-- Home -->
+    <string name="home">Accueil</string>
+    <string name="clock">Horloge</string>
+    <string name="move_icons">Ranger l’accueil</string>
+    <string name="move">Déplacer</string>
+    <string name="even_out">Espacer régulièrement</string>
+    <string name="undo_even">Annuler l’espacement</string>
+    <string name="already_even">Colonnes et rangées sont déjà régulières</string>
+    <string name="bin">Corbeille</string>
+    <string name="add_to_home">Ajouter à l’accueil</string>
+    <string name="remove_from_home">Retirer de l’accueil</string>
+    <string name="add_widget">Ajouter un widget</string>
+    <string name="widget_size">%1$d × %2$d</string>
+    <string name="add_clock">Ajouter l’horloge</string>
+    <string name="change_wallpaper">Changer de fond</string>
+    <string name="groups_on_home">Groupes sur l’accueil</string>
+
+    <!-- App sheet -->
+    <string name="swipe_why">Un appui ouvre l’application. Chaque direction peut faire autre chose.</string>
+    <string name="swipe_up">Glisser en haut</string>
+    <string name="swipe_down">Glisser en bas</string>
+    <string name="swipe_left">Glisser à gauche</string>
+    <string name="swipe_right">Glisser à droite</string>
+    <string name="categories_of_app">Catégories, autant que tu veux</string>
+    <string name="display">Affichage</string>
+    <string name="icon">Icône</string>
+    <string name="hide">Cacher</string>
+    <string name="app_info">Infos</string>
+    <string name="uninstall">Désinstaller</string>
+    <string name="icon_auto">Automatique</string>
+    <string name="icon_white">Blanc</string>
+    <string name="icon_gray">Gris</string>
+    <string name="icon_original">D’origine</string>
+    <string name="search_icon">Chercher un dessin (nom anglais)</string>
+    <string name="icon_needs_pack">Choisis un pack d’icônes dans les réglages pour prendre un autre dessin.</string>
+
+    <!-- Categories -->
+    <string name="all_apps">Toutes</string>
+    <string name="categories">Catégories</string>
+    <string name="categories_why">Renomme, déplace, supprime ou ajoute. Une application peut être dans plusieurs catégories.</string>
+    <string name="edit_categories">Modifier les catégories</string>
+    <string name="new_category">Nouvelle catégorie</string>
+    <string name="category_icon">Icône de %1$s</string>
+    <string name="choose_icon">Icône de la catégorie</string>
+    <string name="move_up">Monter %1$s</string>
+    <string name="move_down">Descendre %1$s</string>
+    <string name="remove">Supprimer %1$s</string>
+
+    <!-- Hidden apps -->
+    <string name="hidden_apps">Applications cachées</string>
+    <string name="hidden_why">Absentes de l’accueil, du menu et de la recherche.</string>
+    <string name="hidden_none">Aucune pour le moment. Reste appuyé sur une icône pour la cacher.</string>
+    <string name="hidden_open">Voir (%1$d)</string>
+
+    <!-- Search -->
+    <string name="search_hint">Contact, appli, calcul, web</string>
+    <string name="result">Résultat</string>
+    <string name="contacts_favourite">Contacts favoris</string>
+    <string name="contacts_why">Pour appeler ou écrire depuis la recherche. Tes contacts restent sur le téléphone.</string>
+    <string name="apps_recent">Applications récentes</string>
+    <string name="phone_settings">Réglages du téléphone</string>
+    <string name="web_search">Chercher « %1$s »</string>
+    <string name="nothing_found">Aucun résultat</string>
+    <string name="write_to">Écrire à %1$s</string>
+    <string name="call_to">Appeler %1$s</string>
+    <string name="sys_wifi">Wi-Fi</string>
+    <string name="sys_bluetooth">Bluetooth</string>
+    <string name="sys_mobile">Réseau mobile</string>
+    <string name="sys_display">Affichage et luminosité</string>
+    <string name="sys_sound">Son</string>
+    <string name="sys_battery">Batterie</string>
+    <string name="sys_apps">Gérer les applications</string>
+    <string name="sys_storage">Stockage</string>
+    <string name="sys_location">Localisation</string>
+    <string name="sys_security">Sécurité</string>
+    <string name="sys_date">Date et heure</string>
+    <string name="sys_language">Langues</string>
+    <string name="sys_all">Tous les réglages</string>
+
+    <!-- News -->
+    <string name="news">Actualités</string>
+    <string name="news_offer">Pour choisir tes thèmes, préférer ou bloquer des sources, installe Sindry News.</string>
+    <string name="news_download">Télécharger Sindry News</string>
+    <string name="news_failed">Les actualités ne répondent pas. Vérifie la connexion, puis actualise.</string>
+    <string name="news_old">Pas de connexion : voici les derniers articles reçus.</string>
+
+    <!-- Settings -->
+    <string name="layout">Disposition</string>
+    <string name="layout_why">Chaque disposition garde ses propres icônes.</string>
+    <string name="layout_frame">Cadre</string>
+    <string name="layout_arc">Arc</string>
+    <string name="layout_flower">Fleur</string>
+    <string name="layout_grid">Grille</string>
+    <string name="layout_minimal">Minimaliste</string>
+    <string name="layout_no_drawer">Sans menu</string>
+    <string name="look">Apparence</string>
+    <string name="style_glass">Verre flouté</string>
+    <string name="style_ink">Encre</string>
+    <string name="style_wallpaper">Couleurs du fond</string>
+    <string name="immersive">Masquer les barres d’Android</string>
+    <string name="home_gestures">Gestes sur l’accueil</string>
+    <string name="home_gestures_why">Sur un endroit sans icône.</string>
+    <string name="gesture_double">Double appui</string>
+    <string name="gesture_up">Glisser vers le haut</string>
+    <string name="gesture_down">Glisser vers le bas</string>
+    <string name="gesture_two_up">Deux doigts vers le haut</string>
+    <string name="gesture_two_down">Deux doigts vers le bas</string>
+    <string name="swipe_marks">Repères autour des icônes à glisser</string>
+    <string name="icons">Icônes</string>
+    <string name="icon_pack">Pack d’icônes</string>
+    <string name="icon_pack_why">Les packs installés depuis le Play Store apparaissent ici.</string>
+    <string name="no_pack">Aucun pack</string>
+    <string name="no_pack_why">Icônes en blanc automatique, en gris ou d’origine</string>
+    <string name="no_pack_installed">Aucun pack trouvé sur ce téléphone.</string>
+    <string name="uncovered">Applications absentes du pack</string>
+    <string name="uncovered_white">Blanc automatique</string>
+    <string name="shape">Forme</string>
+    <string name="shape_none">Aucune</string>
+    <string name="shape_round">Rond</string>
+    <string name="shape_squircle">Carré arrondi</string>
+    <string name="shape_drop">Goutte</string>
+    <string name="badges">Pastilles de notification</string>
+    <string name="badge_dot">Point</string>
+    <string name="badge_count">Nombre</string>
+    <string name="badge_none">Aucune</string>
+    <string name="direct_call">Appeler sans passer par le clavier du téléphone</string>
+    <string name="search_apps">Applications et raccourcis</string>
+    <string name="search_calc">Calculs</string>
+    <string name="suggestions">Suggestions pendant la frappe (ce que tu tapes est envoyé à %1$s)</string>
+    <string name="open_keyboard">Ouvrir le clavier avec la page</string>
+    <string name="news_why">Un mélange de médias français, sans réglage. Les thèmes et les sources viendront de Sindry News.</string>
+    <string name="news_page">Page d’actualités à gauche</string>
+    <string name="wallpaper">Fond d’écran</string>
+    <string name="wallpaper_why">Avec Sindry Wallpapers : le geste « Fond suivant » marche si son réglage « Double appui » est sur « Passer au fond suivant ».</string>
+    <string name="backup">Sauvegarde</string>
+    <string name="backup_why">Toute la configuration dans un fichier, sauf les widgets, propres à chaque téléphone.</string>
+    <string name="export">Exporter</string>
+    <string name="restore">Restaurer</string>
+    <string name="backup_saved">Sauvegarde enregistrée</string>
+    <string name="backup_failed">La sauvegarde n’a pas pu être écrite</string>
+    <string name="backup_restored">Configuration restaurée</string>
+    <string name="backup_unreadable">Ce fichier n’est pas une sauvegarde de Sindry Launcher</string>
+    <string name="about">À propos</string>
+    <string name="version">Version %1$s</string>
+    <string name="about_private">Aucun compte, aucune publicité, aucune mesure. Internet ne sert qu’aux actualités et aux suggestions de recherche.</string>
+    <string name="about_parts">Composants : AndroidX et Kotlin (Apache 2.0), icônes Lucide (ISC), police Archivo (OFL 1.1).</string>
+
+    <!-- Setup -->
+    <string name="setup">Mise en route</string>
+    <string name="setup_why">Chaque étape est facultative, et se retrouve dans les réglages.</string>
+    <string name="step_do">Activer</string>
+    <string name="step_done">Fait</string>
+    <string name="step_home">Accueil par défaut</string>
+    <string name="step_home_why">Pour que le geste d’accueil ouvre Sindry Launcher</string>
+    <string name="step_pack">Pack d’icônes</string>
+    <string name="step_pack_why">Le même que dans ton launcher actuel, par exemple</string>
+    <string name="step_badges">Pastilles</string>
+    <string name="step_badges_why">Accès aux notifications, seulement pour les compter</string>
+    <string name="step_lock">Verrouillage par un geste</string>
+    <string name="step_lock_why">Service d’accessibilité, utilisé pour ça seulement</string>
+    <string name="step_contacts">Contacts dans la recherche</string>
+    <string name="step_contacts_why">Pour appeler et écrire en un geste</string>
+    <string name="restricted">Si Android affiche « Paramètre restreint » : ouvre les infos de Sindry Launcher, touche ⋮ en haut à droite, puis « Autoriser les paramètres restreints ». C’est normal pour une application installée hors du Play Store.</string>
+    <string name="open_own_details">Infos de Sindry Launcher</string>
+    <string name="lock_service">Verrouillage de l’écran</string>
+    <string name="lock_service_why">Permet de verrouiller l’écran ou d’ouvrir les notifications par un geste sur l’accueil. Ce service ne lit rien à l’écran et ne reçoit aucun événement.</string>
+    <string name="badge_service">Pastilles de notification</string>
+</resources>

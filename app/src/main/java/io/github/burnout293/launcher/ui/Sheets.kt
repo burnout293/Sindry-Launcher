@@ -1,0 +1,543 @@
+package io.github.burnout293.launcher.ui
+
+import android.Manifest
+import android.appwidget.AppWidgetProviderInfo
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
+import io.github.burnout293.launcher.BuildConfig
+import io.github.burnout293.launcher.MainActivity
+import io.github.burnout293.launcher.R
+import io.github.burnout293.launcher.Runner
+import io.github.burnout293.launcher.apps.AppEntry
+import io.github.burnout293.launcher.apps.plain
+import io.github.burnout293.launcher.data.Action
+import io.github.burnout293.launcher.data.Category
+import io.github.burnout293.launcher.data.Config
+import io.github.burnout293.launcher.data.Direction
+import io.github.burnout293.launcher.data.HomeItem
+import io.github.burnout293.launcher.data.HomeLayout
+import io.github.burnout293.launcher.data.ItemKind
+import io.github.burnout293.launcher.home.Homes
+import io.github.burnout293.launcher.home.categories
+import io.github.burnout293.launcher.icons.IconPacks
+import io.github.burnout293.launcher.icons.PackInfo
+import io.github.burnout293.launcher.search.Contacts
+import io.github.burnout293.launcher.search.matching
+import io.github.burnout293.launcher.system.BadgeService
+import io.github.burnout293.launcher.system.LockService
+import io.github.burnout293.launcher.system.Phone
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+fun SheetContent(sheet: Sheet, activity: MainActivity, runner: Runner) = when (sheet) {
+    is Sheet.App -> AppSheet(sheet.key, runner)
+    is Sheet.Group -> GroupSheet(sheet.category, runner)
+    Sheet.Categories -> CategoriesSheet()
+    is Sheet.Glyphs -> GlyphsSheet(sheet.category)
+    Sheet.Hidden -> HiddenSheet(runner)
+    Sheet.HomeMenu -> HomeMenu(runner)
+    Sheet.Packs -> PacksSheet()
+    is Sheet.Icon -> IconSheet(sheet.app)
+    Sheet.WidgetList -> WidgetListSheet(activity)
+    Sheet.Welcome -> WelcomeSheet(activity, runner)
+    is Sheet.PickAction -> PickActionSheet(sheet, runner)
+}
+
+@Composable
+private fun Scrolling(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 24.dp), content = content)
+
+@Composable
+private fun Head(title: String, text: String? = null) {
+    Text(title, style = Type.heading)
+    if (text != null) Text(text, Modifier.padding(top = 4.dp, bottom = 8.dp), style = Type.small, color = LocalLook.current.dim)
+}
+
+@Composable
+fun Part(title: String) = Text(title, Modifier.padding(top = 18.dp, bottom = 8.dp), style = Type.label)
+
+val Direction.title: Int
+    get() = when (this) {
+        Direction.UP -> R.string.swipe_up
+        Direction.DOWN -> R.string.swipe_down
+        Direction.LEFT -> R.string.swipe_left
+        Direction.RIGHT -> R.string.swipe_right
+    }
+
+@Composable
+private fun AppSheet(key: String, runner: Runner) {
+    val app = LocalApp.current
+    val shell = LocalShell.current
+    val config = LocalConfig.current
+    val installed by app.apps.apps.collectAsState()
+    val entry = installed?.firstOrNull { it.key == key } ?: return
+    val store = app.store
+    val onHome = config.home.items.any { it.kind == ItemKind.APP && it.ref == key } || key in config.home.dock
+    Scrolling {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppIcon(entry, badge = false)
+            Text(entry.label, style = Type.heading)
+        }
+        Text(stringResource(R.string.swipe_why), Modifier.padding(top = 6.dp, bottom = 6.dp), style = Type.small, color = LocalLook.current.dim)
+        Direction.entries.forEach { direction ->
+            val action = config.swipes[key]?.get(direction) ?: Action.NONE
+            val title = stringResource(direction.title)
+            ValueLine(title, runner.label(action)) {
+                shell.show(Sheet.PickAction("${entry.label} : ${title.lowercase()}", action) { chosen -> store.edit { it.withSwipe(key, direction, chosen) } })
+            }
+        }
+        Part(stringResource(R.string.categories_of_app))
+        val mine = entry.categories(config)
+        Flow {
+            config.categories.forEach { c ->
+                Chip(c.name, c.id in mine, Role.Checkbox) {
+                    store.edit { now ->
+                        val list = (now.sorted[key] ?: entry.auto.toList()).filter { id -> now.categories.any { it.id == id } }
+                        now.copy(sorted = now.sorted + (key to if (c.id in list) list - c.id else list + c.id))
+                    }
+                }
+            }
+        }
+        Part(stringResource(R.string.display))
+        Flow {
+            if (config.layout != HomeLayout.NO_DRAWER) {
+                if (onHome) PillButton(stringResource(R.string.remove_from_home), glyph = R.drawable.g_x) {
+                    store.edit { c -> c.withHome { plan -> plan.copy(items = plan.items.filterNot { it.kind == ItemKind.APP && it.ref == key }, dock = plan.dock - key) } }
+                } else PillButton(stringResource(R.string.add_to_home), glyph = R.drawable.g_plus) {
+                    store.edit { c ->
+                        c.withHome { plan ->
+                            val (x, y) = Homes.freeSpot(plan)
+                            plan.copy(items = plan.items + HomeItem(ItemKind.APP, key, x, y))
+                        }
+                    }
+                    shell.say(entry.label + " ✓")
+                }
+            }
+            if (onHome || config.layout == HomeLayout.NO_DRAWER) PillButton(stringResource(R.string.move), glyph = R.drawable.g_move) { startEditing(shell) }
+            PillButton(stringResource(R.string.icon), glyph = R.drawable.g_palette) { shell.show(Sheet.Icon(key)) }
+            PillButton(stringResource(R.string.hide), glyph = R.drawable.g_eye_off) {
+                store.edit { it.copy(hidden = it.hidden + key) }
+                shell.closeSheet()
+            }
+            PillButton(stringResource(R.string.app_info), glyph = R.drawable.g_info) { app.apps.showInfo(entry) }
+            PillButton(stringResource(R.string.uninstall), glyph = R.drawable.g_trash_2) {
+                runner.start(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", entry.pkg, null)).putExtra(Intent.EXTRA_USER, entry.user))
+            }
+        }
+    }
+}
+
+private fun startEditing(shell: Shell) {
+    shell.home()
+    shell.editing = true
+}
+
+@Composable
+private fun AppGrid(apps: List<AppEntry>, runner: Runner) {
+    val shell = LocalShell.current
+    LazyVerticalGrid(GridCells.Adaptive(74.dp), Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(apps, key = { it.key }) { entry ->
+            AppCell(entry, onLongClick = { shell.show(Sheet.App(entry.key)) }) {
+                shell.sheets.clear()
+                runner.open(entry)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupSheet(category: String, runner: Runner) {
+    val config = LocalConfig.current
+    val installed by LocalApp.current.apps.apps.collectAsState()
+    val name = config.categories.firstOrNull { it.id == category }?.name ?: return
+    val apps = remember(installed, config.sorted, config.hidden) { installed.orEmpty().filter { it.key !in config.hidden && category in it.categories(config) } }
+    Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 18.dp)) {
+        Head(name)
+        AppGrid(apps, runner)
+    }
+}
+
+@Composable
+private fun HiddenSheet(runner: Runner) {
+    val app = LocalApp.current
+    val config = LocalConfig.current
+    val shell = LocalShell.current
+    val installed by app.apps.apps.collectAsState()
+    val apps = installed.orEmpty().filter { it.key in config.hidden }
+    Scrolling {
+        Head(stringResource(R.string.hidden_apps), stringResource(if (apps.isEmpty()) R.string.hidden_none else R.string.hidden_why))
+        apps.forEach { entry ->
+            ListLine(entry.label, null, { shell.sheets.clear(); runner.open(entry) }, { AppIcon(entry) }) {
+                PillButton(stringResource(R.string.show)) { app.store.edit { it.copy(hidden = it.hidden - entry.key) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoriesSheet() {
+    val app = LocalApp.current
+    val shell = LocalShell.current
+    val config = LocalConfig.current
+    val look = LocalLook.current
+    val store = app.store
+    val fresh = stringResource(R.string.new_category)
+    Scrolling {
+        Head(stringResource(R.string.categories), stringResource(R.string.categories_why))
+        config.categories.forEachIndexed { i, c ->
+            HorizontalDivider(color = look.rule)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                GlyphButton(categoryGlyph(c.glyph), stringResource(R.string.category_icon, c.name)) { shell.show(Sheet.Glyphs(c.id)) }
+                // Kept here while typing: the stored name would come back a moment late and move the cursor.
+                var name by remember(c.id) { mutableStateOf(c.name) }
+                BasicTextField(
+                    name,
+                    { text ->
+                        name = text
+                        store.edit { now -> now.copy(categories = now.categories.map { if (it.id == c.id) it.copy(name = text) else it }) }
+                    },
+                    Modifier.weight(1f).padding(vertical = 14.dp), textStyle = Type.body, singleLine = true, cursorBrush = SolidColor(look.accent),
+                )
+                fun move(by: Int) = store.edit { it.copy(categories = Homes.moved(it.categories, i, i + by)) }
+                GlyphButton(R.drawable.g_chevron_up, stringResource(R.string.move_up, c.name)) { if (i > 0) move(-1) }
+                GlyphButton(R.drawable.g_chevron_down, stringResource(R.string.move_down, c.name)) { if (i < config.categories.lastIndex) move(1) }
+                GlyphButton(R.drawable.g_trash_2, stringResource(R.string.remove, c.name)) { store.edit { it.withoutCategory(c.id) } }
+            }
+        }
+        HorizontalDivider(Modifier.padding(bottom = 14.dp), color = look.rule)
+        Flow {
+            PillButton(fresh, glyph = R.drawable.g_plus) { store.edit { it.copy(categories = it.categories + Category("c${System.currentTimeMillis()}", fresh, "folder")) } }
+            PillButton(stringResource(R.string.done), main = true) { shell.closeSheet() }
+        }
+    }
+}
+
+@Composable
+private fun GlyphsSheet(category: String) {
+    val app = LocalApp.current
+    val shell = LocalShell.current
+    Scrolling {
+        Head(stringResource(R.string.choose_icon))
+        Box(Modifier.size(8.dp))
+        Flow {
+            CATEGORY_GLYPHS.forEach { (name, id) ->
+                Box(
+                    Modifier.size(54.dp).clickable(role = Role.Button) {
+                        app.store.edit { c -> c.copy(categories = c.categories.map { if (it.id == category) it.copy(glyph = name) else it }) }
+                        shell.closeSheet()
+                    },
+                    contentAlignment = Alignment.Center,
+                ) { Glyph(id, name, size = 26.dp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeMenu(runner: Runner) {
+    val app = LocalApp.current
+    val shell = LocalShell.current
+    val config = LocalConfig.current
+    Scrolling {
+        Head(stringResource(R.string.home))
+        Box(Modifier.size(12.dp))
+        Flow {
+            PillButton(stringResource(R.string.move_icons), glyph = R.drawable.g_move) { startEditing(shell) }
+            if (config.layout == HomeLayout.FRAME) PillButton(stringResource(R.string.add_widget), glyph = R.drawable.g_plus) { shell.show(Sheet.WidgetList) }
+            if (config.layout == HomeLayout.FRAME && config.home.items.none { it.kind == ItemKind.CLOCK }) {
+                PillButton(stringResource(R.string.add_clock), glyph = R.drawable.g_clock) {
+                    app.store.edit { c -> c.withHome { it.copy(items = it.items + HomeItem(ItemKind.CLOCK, "", .5f, .185f)) } }
+                    shell.closeSheet()
+                }
+            }
+            PillButton(stringResource(R.string.change_wallpaper), glyph = R.drawable.g_image) {
+                shell.closeSheet()
+                runner.start(app.wallpaper.chooser())
+            }
+            PillButton(stringResource(R.string.settings), glyph = R.drawable.g_settings) {
+                shell.sheets.clear()
+                shell.settings = true
+            }
+        }
+        Part(stringResource(R.string.layout))
+        LayoutChoices()
+        if (config.layout == HomeLayout.GRID || config.layout == HomeLayout.NO_DRAWER) {
+            Part(stringResource(R.string.groups_on_home))
+            Flow {
+                config.categories.forEach { c ->
+                    val on = config.home.items.any { it.kind == ItemKind.GROUP && it.ref == c.id }
+                    Chip(c.name, on, Role.Checkbox) {
+                        app.store.edit { now ->
+                            now.withHome { plan ->
+                                val item = HomeItem(ItemKind.GROUP, c.id)
+                                plan.copy(items = if (on) plan.items.filterNot { it.id == item.id } else listOf(item) + plan.items)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LayoutChoices() {
+    val app = LocalApp.current
+    val shell = LocalShell.current
+    Choices(
+        listOf(
+            HomeLayout.FRAME to stringResource(R.string.layout_frame), HomeLayout.ARC to stringResource(R.string.layout_arc),
+            HomeLayout.FLOWER to stringResource(R.string.layout_flower), HomeLayout.GRID to stringResource(R.string.layout_grid),
+            HomeLayout.MINIMAL to stringResource(R.string.layout_minimal), HomeLayout.NO_DRAWER to stringResource(R.string.layout_no_drawer),
+        ),
+        LocalConfig.current.layout,
+    ) { layout ->
+        app.store.edit { it.copy(layout = layout) }
+        shell.go(1)
+    }
+}
+
+@Composable
+private fun PacksSheet() {
+    val app = LocalApp.current
+    val shell = LocalShell.current
+    val context = LocalContext.current
+    val config = LocalConfig.current
+    val packs by produceState<List<PackInfo>?>(null) { value = withContext(Dispatchers.IO) { IconPacks.installed(context) } }
+    fun choose(pkg: String) {
+        app.store.edit { it.copy(iconPack = pkg) }
+        shell.closeSheet()
+    }
+    Scrolling {
+        Head(stringResource(R.string.icon_pack), stringResource(R.string.icon_pack_why))
+        ListLine(stringResource(R.string.no_pack), stringResource(R.string.no_pack_why), { choose("") }, { Tile { Glyph(R.drawable.g_layout_grid, null) } }) { if (config.iconPack.isEmpty()) Glyph(R.drawable.g_check, stringResource(R.string.chosen)) }
+        packs?.forEach { pack ->
+            val icon by produceState<ImageBitmap?>(null, pack.pkg) { value = withContext(Dispatchers.IO) { runCatching { context.packageManager.getApplicationIcon(pack.pkg).toBitmap(120, 120).asImageBitmap() }.getOrNull() } }
+            ListLine(pack.label, null, { choose(pack.pkg) }, { Box(Modifier.size(42.dp)) { icon?.let { Image(it, null) } } }) { if (config.iconPack == pack.pkg) Glyph(R.drawable.g_check, stringResource(R.string.chosen)) }
+        }
+        if (packs?.isEmpty() == true) Text(stringResource(R.string.no_pack_installed), Modifier.padding(top = 8.dp), style = Type.small, color = LocalLook.current.dim)
+    }
+}
+
+/** Icon of one app: automatic, or any drawing of the pack. */
+@Composable
+private fun IconSheet(key: String) {
+    val app = LocalApp.current
+    val shell = LocalShell.current
+    val config = LocalConfig.current
+    val entry = remember(key) { app.apps.find(key) } ?: return
+    val now = config.iconOverrides[key]
+    var query by remember { mutableStateOf("") }
+    val pack by produceState<io.github.burnout293.launcher.icons.IconPack?>(null, config.iconPack) { value = config.iconPack.takeIf { it.isNotEmpty() }?.let { app.icons.pack(it) } }
+    val names = remember(pack, query) { pack?.names.orEmpty().let { list -> if (query.isBlank()) list else list.filter { plain(query).replace(' ', '_') in it } } }
+    fun choose(value: String?) = app.store.edit { it.copy(iconOverrides = if (value == null) it.iconOverrides - key else it.iconOverrides + (key to value)) }
+    Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppIcon(entry, badge = false)
+            Text(entry.label, style = Type.heading)
+        }
+        Box(Modifier.size(12.dp))
+        Choices(
+            listOf(null to stringResource(R.string.icon_auto), "white" to stringResource(R.string.icon_white), "gray" to stringResource(R.string.icon_gray), "original" to stringResource(R.string.icon_original)),
+            if (now?.startsWith("pack:") == true) "" else now,
+        ) { choose(it) }
+        if (pack != null) {
+            Box(Modifier.size(14.dp))
+            Field(query, { query = it }, stringResource(R.string.search_icon), glyph = R.drawable.g_search)
+            LazyVerticalGrid(GridCells.Adaptive(62.dp), Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(names, key = { it }) { name ->
+                    val picture by produceState<ImageBitmap?>(null, name) { value = pack?.let { app.icons.preview(it, name) } }
+                    Box(
+                        Modifier.size(62.dp).clickable(onClickLabel = name, role = Role.Button) {
+                            choose("pack:${config.iconPack}/$name")
+                            shell.closeSheet()
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) { picture?.let { Image(it, name, Modifier.size(44.dp)) } }
+                }
+            }
+        } else {
+            Text(stringResource(R.string.icon_needs_pack), Modifier.padding(vertical = 16.dp), style = Type.small, color = LocalLook.current.dim)
+        }
+    }
+}
+
+@Composable
+private fun WidgetListSheet(activity: MainActivity) {
+    val app = LocalApp.current
+    val shell = LocalShell.current
+    val context = LocalContext.current
+    val packages = context.packageManager
+    val groups by produceState<List<Pair<String, List<AppWidgetProviderInfo>>>>(emptyList()) {
+        value = withContext(Dispatchers.IO) {
+            app.widgets.providers().groupBy { it.provider.packageName }.map { (pkg, list) ->
+                val name = runCatching { packages.getApplicationLabel(packages.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+                name to list.sortedBy { it.loadLabel(packages) }
+            }.sortedBy { plain(it.first) }
+        }
+    }
+    val density = LocalDensity.current.density
+    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 24.dp)) {
+        item { Head(stringResource(R.string.add_widget)) }
+        groups.forEach { (name, list) ->
+            item(name) { Part(name) }
+            items(list, key = { "${it.provider.flattenToString()}${it.profile.hashCode()}" }) { info ->
+                val preview by produceState<ImageBitmap?>(null, info) {
+                    value = withContext(Dispatchers.IO) { runCatching { (info.loadPreviewImage(context, 0) ?: info.loadIcon(context, 0))?.toBitmap(160, 160)?.asImageBitmap() }.getOrNull() }
+                }
+                ListLine(
+                    info.loadLabel(packages), stringResource(R.string.widget_size, (info.minWidth / density).toInt(), (info.minHeight / density).toInt()),
+                    { shell.sheets.clear(); activity.addWidget(info) }, { Box(Modifier.size(56.dp), Alignment.Center) { preview?.let { Image(it, null) } } },
+                )
+            }
+        }
+    }
+}
+
+/** Everything a gesture can do: launcher actions, groups, apps, and what apps offer inside. */
+@Composable
+private fun PickActionSheet(sheet: Sheet.PickAction, runner: Runner) {
+    val app = LocalApp.current
+    val shell = LocalShell.current
+    val config = LocalConfig.current
+    val look = LocalLook.current
+    var query by remember { mutableStateOf("") }
+    val installed by app.apps.apps.collectAsState()
+    val shortcuts by produceState<List<Triple<String, AppEntry, String>>>(emptyList(), installed) {
+        value = withContext(Dispatchers.IO) {
+            app.apps.shortcuts(null).mapNotNull { s ->
+                val entry = installed?.firstOrNull { it.pkg == s.`package` } ?: return@mapNotNull null
+                val label = (s.shortLabel ?: return@mapNotNull null).toString()
+                Triple(label, entry, Action.shortcut(s.`package`, s.id, app.apps.serialOf(s.userHandle), label))
+            }.sortedBy { it.second.search }
+        }
+    }
+    fun pick(action: String) {
+        shell.closeSheet()
+        sheet.pick(action)
+    }
+    val simple = Action.SIMPLE.map { it to runner.label(it) }.matching(query) { plain(it.second) }
+    val groups = config.categories.matching(query) { plain(it.name) }
+    val apps = installed.orEmpty().matching(query) { it.search }
+    val cuts = shortcuts.matching(query) { plain(it.first + " " + it.second.label) }
+
+    @Composable
+    fun mark(action: String) {
+        if (action == sheet.current) Glyph(R.drawable.g_check, stringResource(R.string.chosen), tint = look.accent)
+    }
+    Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp)) {
+        Head(sheet.title)
+        Box(Modifier.size(10.dp))
+        Field(query, { query = it }, stringResource(R.string.filter), glyph = R.drawable.g_search)
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            if (simple.isNotEmpty()) item("h1") { Part(stringResource(R.string.launcher_actions)) }
+            items(simple, key = { "a${it.first}" }) { (action, label) -> ListLine(label, null, { pick(action) }, { Tile { Glyph(actionGlyph(action), null) } }) { mark(action) } }
+            if (groups.isNotEmpty()) item("h2") { Part(stringResource(R.string.groups)) }
+            items(groups, key = { "g${it.id}" }) { c -> ListLine(c.name, null, { pick(Action.category(c.id)) }, { Tile { Glyph(categoryGlyph(c.glyph), null) } }) { mark(Action.category(c.id)) } }
+            if (cuts.isNotEmpty()) item("h3") { Part(stringResource(R.string.inside_apps)) }
+            items(cuts, key = { "s${it.third}" }) { (label, entry, action) -> ListLine(label, entry.label, { pick(action) }, { AppIcon(entry, badge = false) }) { mark(action) } }
+            if (!app.apps.canReadShortcuts && query.isEmpty()) item("why") { Text(stringResource(R.string.shortcut_needs_default), Modifier.padding(vertical = 12.dp), style = Type.small, color = look.dim) }
+            if (apps.isNotEmpty()) item("h4") { Part(stringResource(R.string.apps)) }
+            items(apps, key = { "p${it.key}" }) { entry -> ListLine(entry.label, null, { pick(Action.app(entry.key)) }, { AppIcon(entry, badge = false) }) { mark(Action.app(entry.key)) } }
+        }
+    }
+}
+
+private fun actionGlyph(action: String): Int = when (action) {
+    Action.LOCK -> R.drawable.g_lock
+    Action.DRAWER -> R.drawable.g_layout_grid
+    Action.SEARCH -> R.drawable.g_search
+    Action.NEWS -> R.drawable.g_newspaper
+    Action.SHADE -> R.drawable.g_bell
+    Action.HIDDEN -> R.drawable.g_eye_off
+    Action.NEXT_WALLPAPER -> R.drawable.g_gallery_vertical_end
+    Action.SETTINGS -> R.drawable.g_settings
+    else -> R.drawable.g_x
+}
+
+/** What must be allowed or chosen for everything to work, with its present state. */
+@Composable
+fun SetupSteps(activity: MainActivity, runner: Runner) {
+    val shell = LocalShell.current
+    val config = LocalConfig.current
+    val returns by activity.returns.collectAsState()
+    var asked by remember { mutableStateOf(0) }
+    val contacts = rememberLauncherForActivityResult(RequestPermission()) { asked++ }
+    val home = remember(returns) { Phone.isDefaultHome(activity) }
+    val badges = remember(returns) { BadgeService.isEnabled(activity) }
+    val lock = remember(returns) { LockService.isEnabled(activity) }
+    val people = remember(returns, asked) { Contacts.allowed(activity) }
+
+    @Composable
+    fun step(title: Int, why: Int, done: Boolean, glyph: Int, action: () -> Unit) =
+        ListLine(stringResource(title), stringResource(why), action, { Tile { Glyph(glyph, null) } }) {
+            if (done) Glyph(R.drawable.g_check, stringResource(R.string.step_done), tint = LocalLook.current.accent) else PillButton(stringResource(R.string.step_do), onClick = action)
+        }
+    step(R.string.step_home, R.string.step_home_why, home, R.drawable.g_house) { runner.start(Phone.defaultHomeRequest(activity)) }
+    step(R.string.step_pack, R.string.step_pack_why, config.iconPack.isNotEmpty(), R.drawable.g_palette) { shell.show(Sheet.Packs) }
+    if (BuildConfig.SERVICES) step(R.string.step_badges, R.string.step_badges_why, badges, R.drawable.g_bell) { runner.start(Phone.notificationSettings(activity)) }
+    if (LockService.supported) step(R.string.step_lock, R.string.step_lock_why, lock, R.drawable.g_lock) { runner.start(Phone.accessibilitySettings()) }
+    step(R.string.step_contacts, R.string.step_contacts_why, people, R.drawable.g_contact) { if (people) runner.start(Phone.ownDetails(activity)) else contacts.launch(Manifest.permission.READ_CONTACTS) }
+    if (android.os.Build.VERSION.SDK_INT >= 33 && BuildConfig.SERVICES && (!badges || !lock)) {
+        Text(stringResource(R.string.restricted), Modifier.padding(top = 8.dp, bottom = 8.dp), style = Type.small, color = LocalLook.current.dim)
+        PillButton(stringResource(R.string.open_own_details), glyph = R.drawable.g_info) { runner.start(Phone.ownDetails(activity)) }
+    }
+}
+
+@Composable
+private fun WelcomeSheet(activity: MainActivity, runner: Runner) {
+    val app = LocalApp.current
+    val shell = LocalShell.current
+    Scrolling {
+        Head(stringResource(R.string.setup), stringResource(R.string.setup_why))
+        SetupSteps(activity, runner)
+        PillButton(stringResource(R.string.done), Modifier.padding(top = 16.dp), main = true) {
+            app.store.edit { it.copy(welcomed = true) }
+            shell.closeSheet()
+        }
+    }
+}
