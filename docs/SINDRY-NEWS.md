@@ -3,9 +3,11 @@
 La page d'actualités fait partie de Sindry Launcher. Sindry News choisit **quoi** afficher
 (thèmes, sources préférées ou bloquées), le launcher s'occupe de l'affichage.
 
-Sans Sindry News, si elle ne renvoie aucun article ou si elle ne répond pas en 20 secondes, le
-launcher utilise son fil standard. Quand elle signale un changement (`notifyChange`), il relit ses
-articles à la prochaine ouverture de la page.
+Sans Sindry News, ou si elle ne répond pas (refus, erreur, 20 secondes dépassées), le launcher
+utilise son fil standard. Une réponse vide est une réponse : tout peut être masqué. Le launcher
+affiche alors une page vide, avec de quoi changer les thèmes ou ouvrir Sindry News. Quand elle
+signale un changement (`notifyChange`), il relit ses articles tout de suite si la page est à
+l'écran, sinon à sa prochaine ouverture.
 
 ## Le contrat
 

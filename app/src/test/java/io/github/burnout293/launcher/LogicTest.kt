@@ -285,11 +285,11 @@ class NewsTest {
         assertEquals(listOf("a", "a", "b", "a", "a", "b", "a", "a", "b"), mixed.map { it.source })
     }
 
-    @Test fun `sindry news absent, empty or too slow leaves the standard feed`() = runBlocking {
+    @Test fun `sindry news absent or too slow leaves the standard feed, but not when it has nothing to show`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob())
         val one = Article("Un", "A", "https://a.fr/1", 1)
         assertNull(scope.answerWithin(5_000) { null })
-        assertNull(scope.answerWithin(5_000) { emptyList() })
+        assertEquals("everything is hidden: that is an answer", emptyList<Article>(), scope.answerWithin(5_000) { emptyList() })
         val start = System.nanoTime()
         assertNull(scope.answerWithin(100) { Thread.sleep(3_000); listOf(one) })
         assertTrue("a blocked read is not waited for", System.nanoTime() - start < 2_000_000_000)

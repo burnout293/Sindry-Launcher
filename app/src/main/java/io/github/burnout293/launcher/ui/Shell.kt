@@ -43,7 +43,7 @@ sealed interface Sheet {
 
 /** Where one is in the launcher. Pages from left to right: 0 the news, 1..n the home pages, n+1 the search. */
 @Stable
-class Shell(private val scope: CoroutineScope) {
+class Shell(private val scope: CoroutineScope, private val readingTime: (millis: Int, buttons: Boolean) -> Int) {
     val x = Animatable(1f)
     val drawer = Animatable(0f)
     var homePages by mutableIntStateOf(1)
@@ -137,7 +137,7 @@ class Shell(private val scope: CoroutineScope) {
         messageJob?.cancel()
         message = Message(text, undo)
         messageJob = scope.launch {
-            delay(if (undo != null) 5_000 else 2_400)
+            delay(readingTime(if (undo != null) 8_000 else 2_400, undo != null).toLong())
             message = null
         }
     }

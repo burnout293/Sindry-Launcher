@@ -77,6 +77,7 @@
     <string name="news_open">Ouvrir Sindry News</string>
     <string name="news_themes">Thèmes à afficher</string>
     <string name="news_themes_why">Le choix vaut aussi dans Sindry News.</string>
+    <string name="news_nothing">Aucun article avec tes choix</string>
     <string name="news_article_menu">Options de l’article</string>
     <string name="news_more">Plus d’articles comme celui-ci</string>
     <string name="news_more_why">Choisir les tags à mettre en avant</string>

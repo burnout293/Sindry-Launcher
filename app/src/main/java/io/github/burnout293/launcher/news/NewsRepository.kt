@@ -79,7 +79,8 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
             } catch (_: Exception) {
                 emptyList() // Only a cache: it will be written again.
             }
-            _state.update { if (it.articles.isEmpty()) it.copy(articles = old) else it }
+            // Sindry News may already have answered, even with nothing: its choice stays.
+            _state.update { if (it.articles.isEmpty() && !it.fromSindryNews) it.copy(articles = old) else it }
         }
     }
 
@@ -102,11 +103,12 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
             if (chosen != null) watch()
             _options.value = if (isSindryNewsInstalled) scope.within(OPTIONS_MS) { link.options() } else null
             val articles = chosen ?: standard()
-            if (articles.isEmpty()) {
+            if (chosen == null && articles.isEmpty()) {
                 _state.update { it.copy(loading = false, failed = true) }
             } else {
                 readAt = now
                 _state.value = NewsState(articles, fromSindryNews = chosen != null)
+                // An empty answer is kept too, or hidden articles would come back at the next start.
                 withContext(Dispatchers.IO) {
                     try {
                         cache.writeText(json.encodeToString(format, articles))
@@ -210,6 +212,6 @@ internal suspend fun <T> CoroutineScope.within(limit: Long, read: () -> T?): T? 
     return withTimeoutOrNull(limit) { answer.await() }
 }
 
-/** The articles [read] gives, without a link twice (the page needs them to be unique), or null when it gives nothing in time. */
+/** The articles [read] gives, without a link twice (the page needs them to be unique), or null when there is no answer in time. An empty answer is one: everything may be hidden. */
 internal suspend fun CoroutineScope.answerWithin(limit: Long, read: () -> List<Article>?): List<Article>? =
-    within(limit, read)?.distinctBy { it.link }?.ifEmpty { null }
+    within(limit, read)?.distinctBy { it.link }

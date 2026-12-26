@@ -53,6 +53,7 @@ fun NewsPage(runner: Runner) {
     val news by app.news.state.collectAsState()
     val options by app.news.options.collectAsState()
     val returns by runner.returns.collectAsState()
+    val themes = options?.let { it.themes.isNotEmpty() && NewsOptions.THEME in it } == true
     val installed = remember(returns, news) { app.news.isSindryNewsInstalled }
     LaunchedEffect(Unit) {
         snapshotFlow { shell.x.value < .5f }.distinctUntilChanged().collect { app.news.visible = it }
@@ -64,7 +65,7 @@ fun NewsPage(runner: Runner) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.news), Modifier.weight(1f), style = Type.title)
                 if (installed) GlyphButton(R.drawable.g_external_link, stringResource(R.string.news_open)) { runner.openNews() }
-                if (options?.themes?.isNotEmpty() == true && options?.contains(NewsOptions.THEME) == true) GlyphButton(R.drawable.g_sliders_horizontal, stringResource(R.string.news_themes)) { shell.show(Sheet.NewsThemes) }
+                if (themes) GlyphButton(R.drawable.g_sliders_horizontal, stringResource(R.string.news_themes)) { shell.show(Sheet.NewsThemes) }
                 if (news.loading) CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), Color.White, 2.dp)
                 else GlyphButton(R.drawable.g_refresh_cw, stringResource(R.string.refresh)) { app.news.refresh(force = true) }
             }
@@ -81,6 +82,13 @@ fun NewsPage(runner: Runner) {
         }
         if (news.failed && !news.loading) item("failed") {
             Text(stringResource(if (news.articles.isEmpty()) R.string.news_failed else R.string.news_old), Modifier.padding(vertical = 10.dp), style = Type.small, color = look.dim)
+        }
+        if (news.fromSindryNews && news.articles.isEmpty() && !news.failed) item("nothing") {
+            Text(stringResource(R.string.news_nothing), Modifier.padding(vertical = 14.dp), style = Type.body)
+            Flow {
+                if (themes) PillButton(stringResource(R.string.news_themes), glyph = R.drawable.g_sliders_horizontal) { shell.show(Sheet.NewsThemes) }
+                PillButton(stringResource(R.string.news_open), glyph = R.drawable.g_external_link) { runner.openNews() }
+            }
         }
         itemsIndexed(news.articles, key = { _, article -> article.link }) { i, article ->
             // The first story that has a picture is given more room.

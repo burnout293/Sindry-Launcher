@@ -60,6 +60,7 @@ import io.github.burnout293.launcher.data.HomeLayout
 import io.github.burnout293.launcher.data.LookStyle
 import io.github.burnout293.launcher.home.HomeScreen
 import io.github.burnout293.launcher.system.BadgeService
+import io.github.burnout293.launcher.system.Phone
 
 @Composable
 fun Root(activity: MainActivity, app: LauncherApp) {
@@ -68,7 +69,7 @@ fun Root(activity: MainActivity, app: LauncherApp) {
     val canBlur by activity.canBlur.collectAsState()
     val badges by BadgeService.counts.collectAsState()
     val scope = rememberCoroutineScope()
-    val shell = remember { Shell(scope).also { activity.shell = it } }
+    val shell = remember { Shell(scope) { millis, buttons -> Phone.readingTime(activity, millis, buttons) }.also { activity.shell = it } }
     val runner = remember { Runner(activity, app, shell) }
     val look = remember(config.style, accent, canBlur) { Look.of(config.style, accent, canBlur) }
 

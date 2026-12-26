@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import androidx.core.content.getSystemService
 
 /** Small services asked of Android itself. */
@@ -45,6 +46,13 @@ object Phone {
 
     fun ownDetails(context: Context): Intent =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+
+    /** How long a message stays: [millis], or longer if Android's accessibility settings ask for it. */
+    fun readingTime(context: Context, millis: Int, buttons: Boolean): Int {
+        if (Build.VERSION.SDK_INT < 29) return millis
+        val content = AccessibilityManager.FLAG_CONTENT_TEXT or if (buttons) AccessibilityManager.FLAG_CONTENT_CONTROLS else 0
+        return context.getSystemService<AccessibilityManager>()?.getRecommendedTimeoutMillis(millis, content) ?: millis
+    }
 
     /** Asks for the fingerprint or the code; null when the phone has no lock at all. */
     @Suppress("DEPRECATION")
