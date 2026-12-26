@@ -53,6 +53,8 @@ class AppEntry(
     val own: String = label,
 ) {
     val pkg: String get() = component.packageName
+    /** Where the app is installed: a new place at each update, so its icon must be read again. */
+    val source: String get() = info.applicationInfo.sourceDir.orEmpty()
     /** An app is still found by its first name. */
     val search: String = if (label == own) plain(own) else plain(label) + " " + plain(own)
 

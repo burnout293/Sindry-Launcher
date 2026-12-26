@@ -54,10 +54,13 @@ class IconLoader(private val context: Context, apps: AppRepository, private val 
     init {
         scope.launch {
             apps.changed.collect { pkg ->
-                packLock.withLock { packs.remove(pkg) }
                 cache.snapshot().keys.filter { it.startsWith("$pkg/") }.forEach(cache::remove)
-                if (pkg == store.config.value.iconPack) cache.evictAll()
-                _version.update { it + 1 }
+                // Any other app waits for its new entry: the old one points to a file already deleted.
+                val isPack = packLock.withLock { (pkg in packs).also { packs.remove(pkg) } }
+                if (isPack) {
+                    cache.evictAll()
+                    _version.update { it + 1 }
+                }
             }
         }
         // Drawn ahead of time, so that the drawer opens complete.
@@ -68,7 +71,7 @@ class IconLoader(private val context: Context, apps: AppRepository, private val 
 
     private fun recipe(app: AppEntry, config: Config): String = config.iconOverrides[app.key] ?: "${config.iconPack}|${config.uncovered}"
 
-    private fun cacheKey(app: AppEntry, config: Config) = "${app.key}|${recipe(app, config)}"
+    private fun cacheKey(app: AppEntry, config: Config) = "${app.key}|${app.source}|${recipe(app, config)}"
 
     fun cached(app: AppEntry, config: Config): ImageBitmap? = cache.get(cacheKey(app, config))
 

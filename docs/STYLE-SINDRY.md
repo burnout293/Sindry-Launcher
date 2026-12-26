@@ -111,7 +111,8 @@ Modèle : `tiles/` et la section « Tuiles rapides » de `ui/SettingsPage.kt`.
   `Intent` avant. L'activité traite `onCreate` et `onNewIntent`.
 - Appui long (`QS_TILE_PREFERENCES`) : l'écran lié à cette tuile.
 - Écran verrouillé : ce qui montre du contenu personnel passe par `unlockAndRun`, et le sous-titre
-  n'en dit rien.
+  n'en dit rien. Attendre ensuite que `isLocked` soit faux (3 secondes au plus) avant d'ouvrir l'écran,
+  sur toutes les versions d'Android : sinon le volet reste ouvert ou l'appui se perd.
 - Réglages, section « Tuiles rapides » : une ligne par tuile, bouton « Ajouter » (Android 13 et plus)
   ou « Ajoutée ». Sinon, la marche à suivre en deux phrases.
 

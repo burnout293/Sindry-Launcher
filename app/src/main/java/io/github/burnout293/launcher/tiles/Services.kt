@@ -53,7 +53,7 @@ abstract class SindryTile : TileService() {
 
     /** Android runs the code while the lock screen is still leaving, and would then leave the panel open over our screen. */
     private fun onceUnlocked(intent: Intent, tries: Int = 20) {
-        if (Build.VERSION.SDK_INT >= 34 || tries == 0) return collapse(intent)
+        if (tries == 0) return collapse(intent)
         Handler(Looper.getMainLooper()).postDelayed({ if (isLocked) onceUnlocked(intent, tries - 1) else collapse(intent) }, 150)
     }
 

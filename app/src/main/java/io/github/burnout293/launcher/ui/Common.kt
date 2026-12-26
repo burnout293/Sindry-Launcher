@@ -175,7 +175,7 @@ fun AppIcon(entry: AppEntry, modifier: Modifier = Modifier, marks: Set<Direction
     val icons = LocalApp.current.icons
     val config = LocalConfig.current
     val version by icons.version.collectAsState()
-    val picture by produceState(icons.cached(entry, config), entry.key, version, config.iconPack, config.uncovered, config.iconOverrides[entry.key]) {
+    val picture by produceState(icons.cached(entry, config), entry.key, entry.source, version, config.iconPack, config.uncovered, config.iconOverrides[entry.key]) {
         value = icons.load(entry, config)
     }
     val shape: Shape? = when (config.shape) {
