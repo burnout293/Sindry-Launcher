@@ -104,6 +104,7 @@ Modèle : `tiles/` et la section « Tuiles rapides » de `ui/SettingsPage.kt`.
 - État qui ne dépend que de l'application : `ACTIVE_TILE`, et `requestListeningState` quand il change,
   pas à chaque retour dans l'application. État qui dépend d'Android (réseau, autorisation,
   verrouillage) : sans `ACTIVE_TILE`, Android relit la tuile à chaque ouverture du volet.
+- Une tuile se dessine dès `onTileAdded`, sans attendre qu'Android l'écoute.
 - Application fermée, Android 14 refuse de lancer un service de premier plan depuis une tuile
   (`ForegroundServiceStartNotAllowedException`) : se replier sur un écran de l'application.
 - Ouvrir un écran : `startActivityAndCollapse(PendingIntent)` immuable dès Android 14, la forme

@@ -24,7 +24,10 @@ abstract class SindryTile : TileService() {
     /** What the tile shows now. Nothing personal: it is also seen on the lock screen. */
     protected abstract fun look(): Look
 
-    override fun onTileAdded() = Tiles.mark(this, javaClass, true)
+    override fun onTileAdded() {
+        Tiles.mark(this, javaClass, true)
+        draw() // Android may not listen to an active tile it has just received: it would stay gray.
+    }
 
     override fun onTileRemoved() = Tiles.mark(this, javaClass, false)
 
