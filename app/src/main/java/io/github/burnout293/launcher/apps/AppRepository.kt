@@ -21,6 +21,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.View
 import androidx.core.content.getSystemService
+import io.github.burnout293.launcher.data.ConfigStore
 import java.text.Collator
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +34,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -44,17 +49,23 @@ class AppEntry(
     val user: UserHandle,
     val info: LauncherActivityInfo,
     val auto: Set<String>,
+    /** The name the app gives itself; [label] is the one the user chose, if any. */
+    val own: String = label,
 ) {
     val pkg: String get() = component.packageName
-    val search: String = plain(label)
+    /** An app is still found by its first name. */
+    val search: String = if (label == own) plain(own) else plain(label) + " " + plain(own)
+
+    fun named(name: String?) = AppEntry(key, name ?: own, component, user, info, auto, own)
 }
 
 /** The installed apps, kept up to date. */
-class AppRepository(private val context: Context, private val scope: CoroutineScope) {
+class AppRepository(private val context: Context, store: ConfigStore, private val scope: CoroutineScope) {
     private val launcher = context.getSystemService<LauncherApps>()!!
     private val users = context.getSystemService<UserManager>()!!
     private val packages: PackageManager = context.packageManager
 
+    private val found = MutableStateFlow<List<AppEntry>?>(null)
     private val _apps = MutableStateFlow<List<AppEntry>?>(null)
 
     /** Null until the first reading is done. Sorted by name. */
@@ -80,9 +91,15 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         reload.tryEmit(Unit)
         scope.launch(Dispatchers.IO) {
             reload.collectLatest {
-                if (_apps.value != null) delay(300) // Updates come in bursts.
-                _apps.value = read()
+                if (found.value != null) delay(300) // Updates come in bursts.
+                found.value = read()
             }
+        }
+        scope.launch(Dispatchers.Default) {
+            combine(found.filterNotNull(), store.config.map { it.names }.distinctUntilChanged()) { list, names ->
+                val order = Collator.getInstance(Locale.FRENCH)
+                list.map { if (it.key in names) it.named(names[it.key]) else it }.sortedWith { a, b -> order.compare(a.label, b.label) }
+            }.collect { _apps.value = it }
         }
     }
 
@@ -97,7 +114,6 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
 
     private fun read(): List<AppEntry> {
         val roles = roles()
-        val order = Collator.getInstance(Locale.FRENCH)
         return users.userProfiles.flatMap { user ->
             val suffix = if (user == Process.myUserHandle()) "" else "#${users.getSerialNumberForUser(user)}"
             val list = try {
@@ -118,7 +134,7 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
                     auto = AutoCategories.of(pkg, label, info.applicationInfo.category, roles[pkg].orEmpty()),
                 )
             }
-        }.distinctBy { it.key }.sortedWith { a, b -> order.compare(a.label, b.label) }
+        }.distinctBy { it.key }
     }
 
     /** What apps can do says more than what they declare. */

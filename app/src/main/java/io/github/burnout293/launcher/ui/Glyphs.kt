@@ -63,4 +63,4 @@ val CATEGORY_GLYPHS: Map<String, Int> = linkedMapOf(
     "printer" to R.drawable.g_printer,
 )
 
-fun categoryGlyph(name: String): Int = CATEGORY_GLYPHS[name] ?: R.drawable.g_folder
+fun categoryGlyph(name: String): Int = CATEGORY_GLYPHS[name] ?: if (name == "layout-grid") R.drawable.g_layout_grid else R.drawable.g_folder

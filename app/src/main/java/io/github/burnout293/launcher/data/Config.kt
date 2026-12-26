@@ -24,6 +24,7 @@ enum class Engine(val label: String, val search: String, val suggest: String?) {
     BING("Bing", "https://www.bing.com/search?q=", "https://api.bing.com/osjson.aspx?query="),
 }
 
+/** [glyph] is the name of one of the first icons, or a whole drawing of the library. */
 @Serializable
 data class Category(val id: String, val name: String, val glyph: String)
 
@@ -65,6 +66,8 @@ data class SearchOptions(
 @Serializable
 data class Config(
     val layout: HomeLayout = HomeLayout.FRAME,
+    /** Where the "clean home" tile goes back to. */
+    val usualLayout: HomeLayout = HomeLayout.FRAME,
     val style: LookStyle = LookStyle.GLASS,
     val shape: IconShape = IconShape.NONE,
     val uncovered: Uncovered = Uncovered.WHITE,
@@ -73,8 +76,10 @@ data class Config(
     val immersive: Boolean = false,
     val news: Boolean = true,
     val iconPack: String = "",
-    /** App key to icon: "pack:<package>/<drawable>", "original", "gray" or "white". */
+    /** App key to icon: "pack:<package>/<drawable>", "original", "gray", "white", or a drawing of the library. */
     val iconOverrides: Map<String, String> = emptyMap(),
+    /** App key to the name the user gave it. */
+    val names: Map<String, String> = emptyMap(),
     val gestures: Map<HomeGesture, String> = DEFAULT_GESTURES,
     /** App key to the action of each direction. */
     val swipes: Map<String, Map<Direction, String>> = emptyMap(),
@@ -82,6 +87,10 @@ data class Config(
     /** App key to its categories, once the user has chosen them; other apps are sorted automatically. */
     val sorted: Map<String, List<String>> = emptyMap(),
     val hidden: Set<String> = emptySet(),
+    val drawerSort: DrawerSort = DrawerSort.NAME,
+    /** Category, or "" for all the apps, to the order the user gave: app keys and folder keys. */
+    val drawerOrder: Map<String, List<String>> = emptyMap(),
+    val folders: List<AppFolder> = emptyList(),
     val homes: Map<HomeLayout, HomePlan> = emptyMap(),
     val search: SearchOptions = SearchOptions(),
     val welcomed: Boolean = false,
@@ -97,9 +106,20 @@ data class Config(
         return copy(swipes = if (next.isEmpty()) swipes - app else swipes + (app to next))
     }
 
+    /** To the minimal layout, or back to the usual one. */
+    fun cleanToggled(): Config = if (layout == HomeLayout.MINIMAL) copy(layout = usualLayout.takeIf { it != HomeLayout.MINIMAL } ?: HomeLayout.FRAME) else copy(layout = HomeLayout.MINIMAL, usualLayout = layout)
+
+    /** An empty [name], or the [own] name of the app, undoes the change. */
+    fun withName(app: String, name: String, own: String): Config {
+        val next = name.trim().take(60)
+        return copy(names = if (next.isEmpty() || next == own) names - app else names + (app to next))
+    }
+
     fun withoutCategory(id: String): Config = copy(
         categories = categories.filterNot { it.id == id },
         sorted = sorted.mapValues { (_, list) -> list - id },
+        drawerOrder = drawerOrder - id,
+        folders = folders.filterNot { it.tab == id },
         homes = homes.mapValues { (_, plan) ->
             plan.copy(items = plan.items.filterNot { it.kind == ItemKind.GROUP && it.ref == id })
         },

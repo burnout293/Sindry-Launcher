@@ -77,6 +77,7 @@ import io.github.burnout293.launcher.data.HomeItem
 import io.github.burnout293.launcher.data.HomeLayout
 import io.github.burnout293.launcher.data.ItemKind
 import io.github.burnout293.launcher.ui.AppIcon
+import io.github.burnout293.launcher.ui.FourIcons
 import io.github.burnout293.launcher.ui.Glyph
 import io.github.burnout293.launcher.ui.LocalApp
 import io.github.burnout293.launcher.ui.LocalConfig
@@ -260,7 +261,7 @@ fun GroupIcon(category: String, byKey: Map<String, AppEntry>) {
     val config = LocalConfig.current
     val inside = remember(category, byKey, config.sorted, config.hidden) { byKey.values.filter { category in it.categories(config) && it.key !in config.hidden }.sortedBy { it.search }.take(4) }
     Box(Modifier.size(52.dp).background(Color.White.copy(alpha = .2f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-        Column { inside.chunked(2).forEach { row -> Row { row.forEach { Box(Modifier.size(22.dp), Alignment.Center) { AppIcon(it, Modifier.graphicsLayer { scaleX = .42f; scaleY = .42f }, badge = false) } } } } }
+        FourIcons(inside)
     }
 }
 

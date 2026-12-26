@@ -31,7 +31,7 @@ class ConfigStore(context: Context, scope: CoroutineScope) {
     private val _config = MutableStateFlow(load())
     val config: StateFlow<Config> = _config.asStateFlow()
 
-    /** Last apps opened, most recent first. Not part of the backup. */
+    /** Last apps opened, most recent first: the search shows a few, the drawer can be sorted by them. Not part of the backup. */
     private val recentsFile = File(context.filesDir, "recents.txt")
     private val _recents = MutableStateFlow(if (recentsFile.exists()) recentsFile.readLines() else emptyList())
     val recents: StateFlow<List<String>> = _recents.asStateFlow()
@@ -57,7 +57,7 @@ class ConfigStore(context: Context, scope: CoroutineScope) {
 
     fun edit(change: (Config) -> Config) = _config.update(change)
 
-    fun opened(app: String) = _recents.update { (listOf(app) + (it - app)).take(12) }
+    fun opened(app: String) = _recents.update { (listOf(app) + (it - app)).take(300) }
 
     fun export(): String = ConfigJson.encodeToString(Config.serializer(), _config.value.portable())
 

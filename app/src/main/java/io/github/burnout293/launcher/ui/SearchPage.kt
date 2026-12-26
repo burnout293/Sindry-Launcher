@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ import io.github.burnout293.launcher.R
 import io.github.burnout293.launcher.Runner
 import io.github.burnout293.launcher.apps.AppEntry
 import io.github.burnout293.launcher.apps.plain
+import io.github.burnout293.launcher.data.SearchOptions
 import io.github.burnout293.launcher.search.Calculator
 import io.github.burnout293.launcher.search.Contact
 import io.github.burnout293.launcher.search.Contacts
@@ -56,6 +58,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 private class SystemPage(val name: Int, val glyph: Int, val action: String, val words: String = "")
@@ -83,7 +86,7 @@ fun SearchPage(runner: Runner) {
     val app = LocalApp.current
     val shell = LocalShell.current
     val config = LocalConfig.current
-    val options = config.search
+    val options = if (shell.peopleOnly) SearchOptions(contacts = true, apps = false, web = false, suggestions = false, calculator = false, system = false, directCall = config.search.directCall) else config.search
     val context = LocalContext.current
     val resources = LocalResources.current
     val look = LocalLook.current
@@ -95,6 +98,15 @@ fun SearchPage(runner: Runner) {
     val recents by app.store.recents.collectAsState()
     var visits by remember { mutableStateOf(0) }
 
+    val window = LocalWindowInfo.current
+    // Asked from a tile: the panel must have closed before the keyboard can come.
+    LaunchedEffect(shell.searches) {
+        if (shell.searches == 0) return@LaunchedEffect
+        query = ""
+        snapshotFlow { window.isWindowFocused && abs(shell.x.value - shell.searchPage) < .02f }.first { it }
+        focus.requestFocus()
+        keyboard?.show()
+    }
     // The keyboard comes with the page, and leaves with it.
     LaunchedEffect(options.openKeyboard) {
         snapshotFlow { abs(shell.x.value - shell.searchPage) < .02f }.distinctUntilChanged().collect { here ->
@@ -108,14 +120,16 @@ fun SearchPage(runner: Runner) {
                 focusManager.clearFocus()
                 keyboard?.hide()
                 query = ""
+                if (visits > 0) shell.peopleOnly = false
             }
         }
     }
 
     var allowed by remember(visits) { mutableStateOf(Contacts.allowed(context)) }
     val askContacts = rememberLauncherForActivityResult(RequestPermission()) { allowed = it }
-    val contacts by produceState(emptyList<Contact>(), visits, allowed, options.contacts) {
-        if (options.contacts && allowed && visits > 0) value = Contacts.read(context)
+    LaunchedEffect(shell.searches) { if (shell.peopleOnly && !allowed) askContacts.launch(Manifest.permission.READ_CONTACTS) }
+    val contacts by produceState(emptyList<Contact>(), visits, shell.searches, allowed, options.contacts) {
+        if (options.contacts && allowed && (visits > 0 || shell.searches > 0)) value = Contacts.read(context)
     }
     val shortcuts by produceState(emptyList<ShortcutHit>(), visits, installed) {
         value = if (visits == 0) emptyList() else withContext(Dispatchers.IO) {
@@ -136,8 +150,9 @@ fun SearchPage(runner: Runner) {
 
     val visible = remember(installed, config.hidden) { installed.orEmpty().filter { it.key !in config.hidden } }
     val result = remember(typed, options.calculator) { if (options.calculator) Calculator.evaluate(typed) else null }
-    val people = remember(typed, contacts) {
-        if (typed.isEmpty()) contacts.filter { it.starred }.distinctBy { it.id }.take(5)
+    val people = remember(typed, contacts, shell.peopleOnly) {
+        if (typed.isEmpty() && shell.peopleOnly) contacts.distinctBy { it.id to it.number }
+        else if (typed.isEmpty()) contacts.filter { it.starred }.distinctBy { it.id }.take(5)
         else (contacts.matching(typed) { it.search } + contacts.filter { phoneMatches(typed, it.number) }).distinct().take(6)
     }
     val apps = remember(typed, visible, recents) {
@@ -155,7 +170,7 @@ fun SearchPage(runner: Runner) {
     Column(Modifier.fillMaxSize().imePadding().padding(top = top + 10.dp)) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             Field(
-                query, { query = it }, stringResource(R.string.search_hint), Modifier.focusRequester(focus), R.drawable.g_search,
+                query, { query = it }, stringResource(if (shell.peopleOnly) R.string.search_people else R.string.search_hint), Modifier.focusRequester(focus), R.drawable.g_search,
                 KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
                 KeyboardActions(onSearch = {
                     // The Enter key opens the best answer.
@@ -177,7 +192,7 @@ fun SearchPage(runner: Runner) {
                 PillButton(stringResource(R.string.allow)) { askContacts.launch(Manifest.permission.READ_CONTACTS) }
             }
             if (options.contacts && people.isNotEmpty()) {
-                item("people") { Title(if (typed.isEmpty()) R.string.contacts_favourite else R.string.contacts) }
+                item("people") { Title(if (typed.isEmpty() && !shell.peopleOnly) R.string.contacts_favourite else R.string.contacts) }
                 items(people.size, key = { "p${people[it].id}${people[it].number}" }) { i -> Person(people[i], runner) }
             }
             if (options.apps && apps.isNotEmpty()) item("apps") {
@@ -199,6 +214,7 @@ fun SearchPage(runner: Runner) {
                 item("web0") { ListLine(stringResource(R.string.web_search, typed), options.engine.label, { web(typed) }, { Tile { Glyph(R.drawable.g_globe, null) } }) }
                 items(suggestions.size, key = { "w$it" }) { i -> ListLine(suggestions[i], null, { web(suggestions[i]) }, { Tile { Glyph(R.drawable.g_search, null) } }) }
             }
+            if (shell.peopleOnly && allowed && typed.isEmpty() && people.isEmpty()) item("nobody") { Text(stringResource(R.string.no_contact), Modifier.padding(top = 24.dp), style = Type.body, color = look.dim) }
             if (typed.isNotEmpty() && result == null && !options.web && people.isEmpty() && apps.isEmpty() && cuts.isEmpty() && pages.isEmpty()) {
                 item("none") { Text(stringResource(R.string.nothing_found), Modifier.padding(top = 24.dp), style = Type.body, color = look.dim) }
             }

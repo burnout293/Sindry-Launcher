@@ -44,6 +44,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -77,6 +80,14 @@ fun Root(activity: MainActivity, app: LauncherApp) {
     LaunchedEffect(config.style, canBlur) {
         // Opaque pages hide the wallpaper: no need to blur it.
         if (config.style != LookStyle.GLASS || !canBlur) activity.blur(0f) else snapshotFlow { if (shell.settings) 0f else shell.away }.collect(activity::blur)
+    }
+    LaunchedEffect(Unit) {
+        activity.asked.collect { place ->
+            if (place != null) {
+                activity.asked.value = null
+                runner.go(place)
+            }
+        }
     }
     LaunchedEffect(Unit) { if (!app.store.config.value.welcomed) shell.show(Sheet.Welcome) }
     // Home is the end of the road: back never leaves it.
@@ -191,9 +202,17 @@ private fun Sheets(height: androidx.compose.ui.unit.Dp, activity: MainActivity, 
 @Composable
 private fun Message(modifier: Modifier) {
     val shell = LocalShell.current
-    var last by remember { mutableStateOf("") }
+    var last by remember { mutableStateOf(Shell.Message("", null)) }
     shell.message?.let { last = it }
     AnimatedVisibility(shell.message != null, modifier.navigationBarsPadding().padding(bottom = 108.dp, start = 24.dp, end = 24.dp), enter = fadeIn(), exit = fadeOut()) {
-        Text(last, Modifier.background(Color(0xFFF4F6F8), RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 11.dp), style = Type.label, color = Color(0xFF16202B))
+        val ink = Color(0xFF16202B)
+        Row(Modifier.background(Color(0xFFF4F6F8), RoundedCornerShape(10.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(last.text, Modifier.weight(1f, fill = false).padding(vertical = 11.dp), style = Type.label, color = ink)
+            last.undo?.let { undo ->
+                Box(Modifier.padding(start = 6.dp).heightIn(min = 44.dp).clickable(role = Role.Button) { shell.hush(); undo() }.padding(horizontal = 10.dp), Alignment.Center) {
+                    Text(stringResource(R.string.undo), style = Type.label.copy(textDecoration = TextDecoration.Underline), color = ink)
+                }
+            }
+        }
     }
 }

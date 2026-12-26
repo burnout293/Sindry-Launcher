@@ -3,20 +3,29 @@ package io.github.burnout293.launcher
 import android.content.Intent
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Bundle
 import android.os.IBinder
 import android.provider.AlarmClock
+import androidx.lifecycle.lifecycleScope
 import io.github.burnout293.launcher.apps.AppEntry
 import io.github.burnout293.launcher.data.Action
 import io.github.burnout293.launcher.data.HomeLayout
+import io.github.burnout293.launcher.news.NewsOptions
+import io.github.burnout293.launcher.news.NewsRepository
 import io.github.burnout293.launcher.system.LockService
 import io.github.burnout293.launcher.system.Phone
+import io.github.burnout293.launcher.tiles.Place
 import io.github.burnout293.launcher.ui.Sheet
 import io.github.burnout293.launcher.ui.Shell
+import kotlinx.coroutines.launch
 
 /** Carries out what the user asked for, wherever the request comes from. */
 class Runner(private val activity: MainActivity, private val app: LauncherApp, private val shell: Shell) {
     /** Identifies our window to the wallpaper. */
     val window: IBinder? get() = activity.window.decorView.windowToken
+
+    /** Grows each time the launcher comes back to the screen. */
+    val returns get() = activity.returns
 
     private fun text(id: Int, vararg values: Any) = activity.getString(id, *values)
 
@@ -33,6 +42,48 @@ class Runner(private val activity: MainActivity, private val app: LauncherApp, p
     }
 
     fun openLink(address: String) = start(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
+
+    fun openNews() {
+        val intent = activity.packageManager.getLaunchIntentForPackage(NewsRepository.SINDRY_NEWS) ?: return shell.say(text(R.string.nothing_opens))
+        shell.sheets.clear()
+        start(intent)
+    }
+
+    /** Asks Sindry News for a change, then says it is [done], with a way back when there is one. */
+    fun askNews(method: String, arg: String?, extras: Bundle? = null, done: String? = null, onFail: () -> Unit = {}) {
+        activity.lifecycleScope.launch {
+            val answer = app.news.ask(method, arg, extras)
+            val undo: (() -> Unit)? = if (app.news.options.value?.contains(NewsOptions.UNDO) == true) ({ askNews(NewsOptions.UNDO, null) }) else null
+            when {
+                !answer.ok -> {
+                    onFail()
+                    shell.say(answer.message ?: text(R.string.news_silent))
+                }
+                done != null -> shell.say(done, undo)
+            }
+        }
+    }
+
+    /** Where a tile leads. */
+    fun go(place: Place) {
+        val drawer = app.store.config.value.layout != HomeLayout.NO_DRAWER
+        when (place) {
+            Place.SEARCH -> shell.search(people = false)
+            Place.PEOPLE -> shell.search(people = true)
+            Place.APPS -> {
+                shell.home()
+                if (drawer) shell.openDrawer(true)
+            }
+            Place.SORT -> if (drawer) {
+                shell.home()
+                shell.openDrawer(true)
+                shell.show(Sheet.Sort(""))
+            } else shell.openSettings(R.string.layout)
+            Place.SEARCH_SETTINGS -> shell.openSettings(R.string.search)
+            Place.LAYOUT_SETTINGS -> shell.openSettings(R.string.layout)
+            Place.SETUP -> shell.openSettings(R.string.setup)
+        }
+    }
 
     fun openClock() = start(Intent(AlarmClock.ACTION_SHOW_ALARMS))
 

@@ -26,6 +26,29 @@ Une ligne par article, déjà triée et filtrée, dans l'ordre d'affichage :
 | `image` | texte ou vide | adresse `https` de l'image |
 | `theme` | texte ou vide | thème, affiché avant la source |
 
+## Les options
+
+La page d'actualités du launcher propose aussi de changer les réglages de Sindry News, par
+`ContentProvider.call()` sur `content://io.github.burnout293.news.feed` (contrat version 1, depuis
+la 0.2.0 des deux applications). La réponse est un `Bundle` avec `ok` (booléen) et, si `ok` est faux,
+`message` : une phrase courte en français, à afficher.
+
+| Méthode | Argument | Extras | Réponse ou effet |
+|---|---|---|---|
+| `options` | | | `version` (entier, 1), `methods` (String[]), `theme_ids` (String[]), `theme_names` (String[]), `theme_on` (boolean[]), même ordre |
+| `tags` | lien de l'article | | `tags` (String[]) : les mots-clés de l'article |
+| `more`, `less` | lien de l'article | `tags` (String[], au moins un) | met en avant ou masque ces tags |
+| `hide_source` | nom de la source, comme dans la colonne `source` | | bloque ce média |
+| `set_theme` | identifiant du thème | `on` (booléen) | affiche ou retire ce thème |
+| `undo` | | | annule le dernier `more`, `less` ou `hide_source` si rien d'autre n'a changé, sinon `ok` faux |
+| `refresh` | | | relit les fils, 20 secondes au plus |
+
+- Méthode inconnue : `ok` faux, jamais d'exception. `notifyChange` sur `/articles` après tout changement.
+- Le launcher n'affiche que ce qui figure dans `methods`. Sans réponse, il se comporte comme avec
+  une ancienne version de Sindry News : les articles, sans les options.
+- `call()` n'est **pas** protégé par `android:readPermission` : Sindry News vérifie elle-même la
+  permission au début de chaque appel.
+
 ## Protéger ces données
 
 Les thèmes choisis en disent long sur quelqu'un. Le fournisseur exige une permission de

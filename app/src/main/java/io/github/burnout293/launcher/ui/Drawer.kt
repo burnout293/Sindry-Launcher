@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
@@ -50,8 +48,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
@@ -77,7 +75,7 @@ fun Drawer(runner: Runner) {
     var tab by rememberSaveable { mutableStateOf(ALL) }
     val category = config.categories.firstOrNull { it.id == tab }
     val shown = remember(installed, config.hidden) { installed.orEmpty().filter { it.key !in config.hidden } }
-    val apps = remember(shown, category, config.sorted) { if (category == null) shown else shown.filter { category.id in it.categories(config) } }
+    val apps = remember(shown, category, config.sorted) { shown.ofTab(category?.id ?: ALL, config) }
     val grid = rememberLazyGridState()
     LaunchedEffect(tab) { grid.scrollToItem(0) }
 
@@ -122,35 +120,31 @@ fun Drawer(runner: Runner) {
                     .padding(start = 18.dp, end = 4.dp, top = top + 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(category?.name ?: stringResource(R.string.all_apps), Modifier.weight(1f), style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    category?.name ?: stringResource(R.string.all_apps), Modifier.weight(1f), style = Type.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(14.sp, Type.title.fontSize, 1.sp), // A long name gets smaller rather than cut.
+                )
                 GlyphButton(R.drawable.g_search, stringResource(R.string.search)) { runner.run(Action.SEARCH) }
+                GlyphButton(R.drawable.g_arrow_up_down, stringResource(R.string.sort)) { shell.show(Sheet.Sort(category?.id ?: ALL)) }
                 GlyphButton(R.drawable.g_pencil, stringResource(R.string.edit_categories)) { shell.show(Sheet.Categories) }
             }
-            LazyVerticalGrid(
-                GridCells.Adaptive(72.dp), Modifier.fillMaxSize(), grid,
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = bottom + 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(apps, key = { it.key }) { entry ->
-                    AppCell(entry, Modifier.animateItem(), onLongClick = { shell.show(Sheet.App(entry.key)) }) { runner.open(entry) }
-                }
-            }
+            AppsGrid(category?.id ?: ALL, apps, Modifier.fillMaxSize(), grid, PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = bottom + 24.dp)) { runner.open(it) }
         }
         val busy = remember(badges, shown, config.sorted) { shown.filter { (badges[it.pkg] ?: 0) > 0 }.flatMap { it.categories(config) }.toSet() }
         LazyColumn(
             Modifier.width(76.dp).fillMaxHeight().background(look.card),
             contentPadding = PaddingValues(top = top + 4.dp, bottom = bottom + 8.dp),
         ) {
-            item(ALL) { Tab(stringResource(R.string.all_apps), R.drawable.g_layout_grid, tab == ALL, false) { tab = ALL } }
+            item(ALL) { Tab(stringResource(R.string.all_apps), "layout-grid", tab == ALL, false) { tab = ALL } }
             items(config.categories, key = { it.id }) { c ->
-                Tab(c.name, categoryGlyph(c.glyph), tab == c.id, c.id in busy && config.badges != BadgeMode.NONE) { tab = c.id }
+                Tab(c.name, c.glyph, tab == c.id, c.id in busy && config.badges != BadgeMode.NONE) { tab = c.id }
             }
         }
     }
 }
 
 @Composable
-private fun Tab(name: String, glyph: Int, on: Boolean, badge: Boolean, onClick: () -> Unit) {
+private fun Tab(name: String, glyph: String, on: Boolean, badge: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current
     Box(Modifier.fillMaxWidth().heightIn(min = 62.dp).semantics { selected = on }.clickable(role = Role.Tab, onClick = onClick)) {
         if (on) Box(Modifier.align(Alignment.CenterStart).size(4.dp, 34.dp).background(look.accent, RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)))
@@ -160,7 +154,7 @@ private fun Tab(name: String, glyph: Int, on: Boolean, badge: Boolean, onClick: 
         ) {
             val ink = if (on) androidx.compose.ui.graphics.Color.White else look.dim
             Box {
-                Glyph(glyph, null, size = 24.dp, tint = ink)
+                CategoryGlyph(glyph, null, size = 24.dp, tint = ink)
                 if (badge) Box(Modifier.align(Alignment.TopEnd).offset(5.dp, (-3).dp).size(9.dp).background(look.accent, CircleShape))
             }
             // "Communication" is a little too long for the bar: a long name shrinks before it is cut.

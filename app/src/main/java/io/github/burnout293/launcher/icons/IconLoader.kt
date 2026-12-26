@@ -96,6 +96,7 @@ class IconLoader(private val context: Context, apps: AppRepository, private val 
             chosen.startsWith("pack:") -> chosen.removePrefix("pack:").let { pack(it.substringBefore('/'))?.drawable(it.substringAfter('/')) }
             else -> null
         }
+        chosen?.let(Drawing::parse)?.let { return drawingBitmap(it) }
         if (fromPack != null) return plainBitmap(fromPack, size)
         val original = app.info.getIcon(context.resources.displayMetrics.densityDpi * 2) ?: context.packageManager.defaultActivityIcon
         return when (chosen ?: config.uncovered.name) {
@@ -138,6 +139,13 @@ class IconLoader(private val context: Context, apps: AppRepository, private val 
         return bitmap
     }
 
+    private fun drawingBitmap(drawing: Drawing): Bitmap {
+        val bitmap = createBitmap(size, size)
+        val margin = size * (1 - DRAWING) / 2
+        Canvas(bitmap).apply { translate(margin, margin) }.also { drawing.draw(it, size * DRAWING, Color.WHITE) }
+        return bitmap
+    }
+
     /** The one-colour drawing that apps provide since Android 13, enlarged to the size of the pack's icons. */
     private fun whiteBitmap(drawable: Drawable): Bitmap? {
         if (Build.VERSION.SDK_INT < 33 || drawable !is AdaptiveIconDrawable) return null
@@ -167,6 +175,9 @@ class IconLoader(private val context: Context, apps: AppRepository, private val 
         const val SIZE_DP = 46
         const val PROBE = 108
         const val GLYPH = 0.72f
+
+        /** Icons of the library have a small margin of their own: they end up as large as the white ones. */
+        const val DRAWING = 0.86f
         const val INSET = 0.07f
     }
 }

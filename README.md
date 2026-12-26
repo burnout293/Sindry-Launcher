@@ -10,10 +10,11 @@ catégories, un glissé différent dans chaque direction. Usage personnel, sans 
 | **Accueil** | six dispositions : Cadre (placement libre, widgets), Arc, Fleur, Grille, Minimaliste, Sans menu (toutes les applications sur l'accueil) |
 | **Glisser sur une icône** | une action par direction : application, raccourci interne, groupe, action du launcher |
 | **Gestes** | double appui, un ou deux doigts vers le haut ou le bas, tous réglables, dont verrouiller l'écran |
-| **Applications** | rangées seules par catégorie, catégories modifiables, une application dans autant de catégories qu'on veut |
+| **Applications** | rangées seules par catégorie, catégories modifiables, applications à renommer, une application dans autant de catégories qu'on veut, tri récentes, A à Z ou personnalisé, dossiers |
 | **Recherche** | contacts, applications et leurs raccourcis, web, calculs, réglages du téléphone |
-| **Actualités** | page de gauche, articles de Sindry News si elle est installée, sinon fil standard ([contrat](docs/SINDRY-NEWS.md)) |
-| **Icônes** | packs du Play Store, blanc automatique pour les autres, forme, pastilles, choix appli par appli |
+| **Actualités** | page de gauche, articles de Sindry News si elle est installée, avec ses thèmes et ses sources à régler sur place, sinon fil standard ([contrat](docs/SINDRY-NEWS.md)) |
+| **Icônes** | packs du Play Store, plus de 22 000 icônes et logos libres dans l'application (recherche en français, sans Internet), blanc automatique pour les autres, forme, pastilles, choix appli par appli |
+| **Tuiles rapides** | recherche, contacts, tiroir, accueil épuré, et verrouillage dans la version complète |
 | **Et aussi** | applications cachées derrière l'empreinte, sauvegarde dans un fichier, trois styles |
 
 ## Installer
@@ -28,7 +29,7 @@ l'application*, touche ⋮ en haut à droite, puis **Autoriser les paramètres r
 
 **« Application non installée »** : certains téléphones refusent une application hors du Play Store
 qui déclare un service d'accessibilité ou un accès aux notifications. La **version légère** n'a ni
-l'un ni l'autre : tout y est, sauf le verrouillage par un geste et les pastilles. Les deux versions
+l'un ni l'autre : tout y est, sauf le verrouillage (geste et tuile) et les pastilles. Les deux versions
 ont la même signature : on passe de l'une à l'autre sans désinstaller, donc sans perdre ses réglages.
 
 Pour revenir à ton ancien launcher : *Paramètres > Applications par défaut > Application d'accueil*.
@@ -83,11 +84,15 @@ sources : garde-la à part, sans elle une mise à jour ne s'installe plus.
 |---|---|
 | `home/` | placement des icônes (`Placement.kt`), alignement et écarts (`Magnet.kt`), gestes (`HomeGestures.kt`), widgets |
 | `apps/` | applications installées, catégories automatiques, raccourcis |
-| `icons/` | packs d'icônes et dessin des icônes |
+| `icons/` | packs d'icônes, bibliothèque (`IconLibrary.kt`, fichiers écrits par `tools/icons.mjs`) et dessin des icônes |
 | `search/`, `news/` | recherche, fil d'actualités |
 | `system/` | verrouillage, pastilles, lien avec le fond d'écran |
+| `tiles/` | tuiles des Réglages rapides |
 | `ui/` | navigation entre les pages (`Shell.kt`), écrans et panneaux |
 | `data/` | toute la configuration, dans un seul fichier JSON |
 
 Composants : AndroidX et Kotlin (Apache 2.0), icônes [Lucide](licences/Lucide-ISC.txt) (ISC),
+[Tabler](licences/Tabler-MIT.txt) et [Phosphor](licences/Phosphor-MIT.txt) (MIT),
+[Material Design Icons](licences/MaterialDesignIcons-Apache-2.0.txt) (Apache 2.0), logos
+[Simple Icons](licences/SimpleIcons-CC0.txt) (CC0 ; les marques restent à leurs propriétaires),
 police [Archivo](licences/Archivo-OFL.txt) (OFL 1.1).

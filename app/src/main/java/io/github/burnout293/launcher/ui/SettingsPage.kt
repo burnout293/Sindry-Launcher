@@ -2,6 +2,7 @@ package io.github.burnout293.launcher.ui
 
 import android.Manifest
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
@@ -22,11 +23,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -47,7 +59,11 @@ import io.github.burnout293.launcher.data.LookStyle
 import io.github.burnout293.launcher.data.SearchOptions
 import io.github.burnout293.launcher.data.Uncovered
 import io.github.burnout293.launcher.icons.IconPacks
+import io.github.burnout293.launcher.tiles.QuickTile
+import io.github.burnout293.launcher.tiles.Tiles
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -96,7 +112,15 @@ fun SettingsPage(activity: MainActivity, runner: Runner) {
             GlyphButton(R.drawable.g_arrow_left, stringResource(R.string.back)) { shell.settings = false }
             Text(stringResource(R.string.settings), Modifier.padding(start = 4.dp).semantics { heading() }, style = Type.title)
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = bottom + 32.dp)) {
+        val scroll = rememberScrollState()
+        // The sections report where they are, so that a tile can lead to one of them.
+        val places = remember { mutableStateMapOf<Int, Int>() }
+        LaunchedEffect(shell.settingsAt) {
+            val wanted = shell.settingsAt ?: return@LaunchedEffect
+            scroll.scrollTo(snapshotFlow { places[wanted] }.filterNotNull().first())
+            shell.settingsAt = null
+        }
+        CompositionLocalProvider(LocalPlaces provides places) { Column(Modifier.verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, bottom = bottom + 32.dp)) {
             Section(R.string.setup, null) { SetupSteps(activity, runner) }
 
             Section(R.string.layout, R.string.layout_why) { LayoutChoices() }
@@ -156,19 +180,46 @@ fun SettingsPage(activity: MainActivity, runner: Runner) {
                 }
             }
 
+            Section(R.string.tiles, R.string.tiles_why) { TileLines() }
+
             Section(R.string.about, null) {
                 Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = Type.body)
                 Text(stringResource(R.string.about_private), Modifier.padding(top = 8.dp), style = Type.small, color = look.dim)
                 Text(stringResource(R.string.about_parts), Modifier.padding(top = 8.dp), style = Type.small, color = look.dim)
             }
-        }
+        } }
     }
 }
 
 @Composable
-private fun Section(title: Int, why: Int?, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+private fun Section(title: Int, why: Int?, content: @Composable ColumnScope.() -> Unit) {
+    val places = LocalPlaces.current
+    Column(Modifier.fillMaxWidth().onPlaced { places[title] = it.positionInParent().y.toInt() }.padding(bottom = 18.dp)) { SectionContent(title, why, content) }
+}
+
+@Composable
+private fun ColumnScope.SectionContent(title: Int, why: Int?, content: @Composable ColumnScope.() -> Unit) {
     HorizontalDivider(Modifier.padding(bottom = 16.dp), color = LocalLook.current.rule)
     Text(stringResource(title), Modifier.padding(bottom = 8.dp).semantics { heading() }, style = Type.strong.copy(fontSize = Type.heading.fontSize * .88f))
     if (why != null) Text(stringResource(why), Modifier.padding(bottom = 10.dp), style = Type.small, color = LocalLook.current.dim)
     content()
+}
+
+private val LocalPlaces = staticCompositionLocalOf<MutableMap<Int, Int>> { mutableMapOf() }
+
+/** The tiles of the quick settings, and how to add them. */
+@Composable
+private fun TileLines() {
+    val context = LocalContext.current
+    val look = LocalLook.current
+    val added by remember { Tiles.added(context) }.collectAsState()
+    // Android stops asking after a few refusals: the way to do it by hand is then the only one.
+    var byHand by remember { mutableStateOf(Build.VERSION.SDK_INT < 33) }
+    QuickTile.offered.forEach { tile ->
+        ListLine(stringResource(tile.label), stringResource(tile.why), null, { Tile { Glyph(tile.icon, null) } }) {
+            if (tile.service.name in added.orEmpty()) Text(stringResource(R.string.tile_added), style = Type.small, color = look.dim)
+            else if (Build.VERSION.SDK_INT >= 33) PillButton(stringResource(R.string.tile_add)) { Tiles.add(context, tile) { there -> if (!there) byHand = true } }
+        }
+    }
+    if (byHand) Text(stringResource(R.string.tiles_by_hand), Modifier.padding(top = 8.dp), style = Type.small, color = look.dim)
 }

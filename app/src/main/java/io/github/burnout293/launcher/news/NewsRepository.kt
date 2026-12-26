@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -44,13 +45,27 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
     private val cache = File(context.cacheDir, "news.json")
     private val format = ListSerializer(Article.serializer())
     private val json = Json { ignoreUnknownKeys = true }
+    private val link = NewsLink(context)
     private var readAt = 0L
     private var watching = false
+    private var again = false
 
-    /** The choices or the articles of Sindry News changed: they are read again the next time the page appears. */
+    /** Whether the page is on the screen: changes then show at once, and otherwise wait for it. */
+    var visible = false
+        set(value) {
+            field = value
+            if (value) refresh()
+        }
+
+    private val _options = MutableStateFlow<NewsOptions?>(null)
+
+    /** What Sindry News lets us change; null without it, or with a version that offers nothing. */
+    val options: StateFlow<NewsOptions?> = _options.asStateFlow()
+
+    /** The choices or the articles of Sindry News changed. */
     private val changes = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
-            readAt = 0L
+            reread()
         }
     }
 
@@ -82,8 +97,10 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
         if (_state.value.loading || (!force && now - readAt < FRESH_MS && _state.value.articles.isNotEmpty())) return
         _state.update { it.copy(loading = true, failed = false) }
         scope.launch {
+            if (force && _options.value?.contains(NewsOptions.REFRESH) == true) scope.within(PATIENCE_MS) { link.ask(NewsOptions.REFRESH, null) }
             val chosen = scope.answerWithin(PATIENCE_MS) { fromSindryNews() }
             if (chosen != null) watch()
+            _options.value = if (isSindryNewsInstalled) scope.within(OPTIONS_MS) { link.options() } else null
             val articles = chosen ?: standard()
             if (articles.isEmpty()) {
                 _state.update { it.copy(loading = false, failed = true) }
@@ -98,7 +115,23 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
                     }
                 }
             }
+            if (again) {
+                again = false
+                reread()
+            }
         }
+    }
+
+    private fun reread() {
+        readAt = 0L
+        if (_state.value.loading) again = true else if (visible) refresh()
+    }
+
+    /** Asks Sindry News for a change; the articles follow. */
+    suspend fun ask(method: String, arg: String? = null, extras: Bundle? = null): NewsAnswer {
+        val answer = scope.within(OPTIONS_MS) { link.ask(method, arg, extras) } ?: NewsAnswer(false)
+        if (answer.ok && method != NewsOptions.TAGS) reread()
+        return answer
     }
 
     private suspend fun standard(): List<Article> = coroutineScope {
@@ -157,6 +190,7 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
         private const val PATIENCE_MS = 20_000L
         const val SINDRY_NEWS = "io.github.burnout293.news"
         private val FEED: Uri = Uri.parse("content://$SINDRY_NEWS.feed/articles")
+        private const val OPTIONS_MS = 5_000L
 
         /** Where to download Sindry News. Empty until it exists: the invitation then stays hidden. */
         const val SINDRY_NEWS_PAGE = ""
@@ -170,11 +204,12 @@ class NewsRepository(private val context: Context, private val scope: CoroutineS
     }
 }
 
-/**
- * What [read] gives, without a link twice (the page needs them to be unique), or null when it gives
- * nothing in time. A question to another app cannot be interrupted, so it is left behind, not waited for.
- */
-internal suspend fun CoroutineScope.answerWithin(limit: Long, read: () -> List<Article>?): List<Article>? {
+/** What [read] gives, or null when it takes too long. A question to another app cannot be interrupted, so it is left behind, not waited for. */
+internal suspend fun <T> CoroutineScope.within(limit: Long, read: () -> T?): T? {
     val answer = async(Dispatchers.IO) { read() }
-    return withTimeoutOrNull(limit) { answer.await() }?.distinctBy { it.link }?.ifEmpty { null }
+    return withTimeoutOrNull(limit) { answer.await() }
 }
+
+/** The articles [read] gives, without a link twice (the page needs them to be unique), or null when it gives nothing in time. */
+internal suspend fun CoroutineScope.answerWithin(limit: Long, read: () -> List<Article>?): List<Article>? =
+    within(limit, read)?.distinctBy { it.link }?.ifEmpty { null }

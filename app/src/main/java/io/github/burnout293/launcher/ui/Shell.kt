@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.burnout293.launcher.data.Direction
+import io.github.burnout293.launcher.news.Article
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -21,7 +22,14 @@ import kotlinx.coroutines.launch
 /** Panels that rise from the bottom of the screen; they stack. */
 sealed interface Sheet {
     data class App(val key: String) : Sheet
+    data class Rename(val app: String) : Sheet
     data class Group(val category: String) : Sheet
+    data object NewsThemes : Sheet
+    data class NewsArticle(val article: Article) : Sheet
+    data class NewsTags(val article: Article, val more: Boolean) : Sheet
+    data class Folder(val id: String) : Sheet
+    data class FolderEdit(val id: String) : Sheet
+    data class Sort(val tab: String) : Sheet
     data object Categories : Sheet
     data class Glyphs(val category: String) : Sheet
     data object Hidden : Sheet
@@ -41,12 +49,22 @@ class Shell(private val scope: CoroutineScope) {
     var homePages by mutableIntStateOf(1)
     var hasNews by mutableStateOf(true)
     var settings by mutableStateOf(false)
+    /** The section of the settings to show first. */
+    var settingsAt by mutableStateOf<Int?>(null)
+
+    /** The search shows the contacts only. */
+    var peopleOnly by mutableStateOf(false)
+
+    /** Grows when a tile asks for the search: the keyboard must come even if the page is already there. */
+    var searches by mutableIntStateOf(0)
     var editing by mutableStateOf(false)
     val sheets = mutableStateListOf<Sheet>()
     var radial by mutableStateOf<Radial?>(null)
-    var message by mutableStateOf<String?>(null)
+    var message by mutableStateOf<Message?>(null)
         private set
     private var messageJob: Job? = null
+
+    data class Message(val text: String, val undo: (() -> Unit)?)
 
     data class Radial(val app: String, val x: Float, val y: Float, val direction: Direction?)
 
@@ -114,22 +132,47 @@ class Shell(private val scope: CoroutineScope) {
         sheets.removeLastOrNull()
     }
 
-    fun say(text: String) {
+    /** A short message; [undo] puts back what was just changed. */
+    fun say(text: String, undo: (() -> Unit)? = null) {
         messageJob?.cancel()
-        message = text
+        message = Message(text, undo)
         messageJob = scope.launch {
-            delay(2_400)
+            delay(if (undo != null) 5_000 else 2_400)
             message = null
         }
     }
 
+    fun hush() {
+        messageJob?.cancel()
+        message = null
+    }
+
     /** The home button: back to the first home page, whatever is open. */
     fun home() {
+        clear()
+        openDrawer(false)
+        go(1)
+    }
+
+    /** Straight to the search, whatever is open. */
+    fun search(people: Boolean) {
+        clear()
+        openDrawer(false)
+        peopleOnly = people
+        searches++
+        go(searchPage)
+    }
+
+    fun openSettings(section: Int) {
+        clear()
+        settingsAt = section
+        settings = true
+    }
+
+    fun clear() {
         sheets.clear()
         settings = false
         editing = false
-        openDrawer(false)
-        go(1)
     }
 
     /** The back button. */

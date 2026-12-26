@@ -1,22 +1,35 @@
 package io.github.burnout293.launcher
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.PathParser
 import io.github.burnout293.launcher.apps.AutoCategories
 import io.github.burnout293.launcher.apps.plain
 import io.github.burnout293.launcher.data.Action
+import io.github.burnout293.launcher.data.AppFolder
+import io.github.burnout293.launcher.data.Cell
 import io.github.burnout293.launcher.data.Category
 import io.github.burnout293.launcher.data.Config
 import io.github.burnout293.launcher.data.ConfigJson
 import io.github.burnout293.launcher.data.Direction
+import io.github.burnout293.launcher.data.DrawerSort
+import io.github.burnout293.launcher.data.Drop
 import io.github.burnout293.launcher.data.HomeGesture
 import io.github.burnout293.launcher.data.HomeItem
 import io.github.burnout293.launcher.data.HomeLayout
 import io.github.burnout293.launcher.data.HomePlan
 import io.github.burnout293.launcher.data.ItemKind
+import io.github.burnout293.launcher.data.arranged
+import io.github.burnout293.launcher.data.dropAt
+import io.github.burnout293.launcher.data.joinedInDrawer
+import io.github.burnout293.launcher.data.movedInDrawer
+import io.github.burnout293.launcher.data.withInFolder
+import io.github.burnout293.launcher.data.withoutFolder
 import io.github.burnout293.launcher.home.Homes
 import io.github.burnout293.launcher.home.Magnet
+import io.github.burnout293.launcher.icons.IconLibrary
 import io.github.burnout293.launcher.icons.IconPacks
 import io.github.burnout293.launcher.news.Article
+import io.github.burnout293.launcher.news.NewsOptions
 import io.github.burnout293.launcher.news.Rss
 import io.github.burnout293.launcher.news.answerWithin
 import io.github.burnout293.launcher.search.Calculator
@@ -25,6 +38,7 @@ import io.github.burnout293.launcher.search.match
 import io.github.burnout293.launcher.search.matching
 import io.github.burnout293.launcher.search.phoneMatches
 import io.github.burnout293.launcher.ui.Look
+import java.io.File
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -294,5 +308,126 @@ class SmallThingsTest {
         assertEquals(240f, Look.tint(0xFF0000FF.toInt()).first, 1f)
         assertEquals(120f, Look.tint(0xFF00FF00.toInt()).first, 1f)
         assertEquals(0f, Look.tint(0xFF808080.toInt()).second, .001f)
+    }
+}
+
+class NamesTest {
+    @Test fun `an app is renamed, and gets its own name back`() {
+        val renamed = Config().withName("a/.B", "  Banque ", "My Bank")
+        assertEquals("Banque", renamed.names["a/.B"])
+        assertEquals(renamed, ConfigJson.decodeFromString(Config.serializer(), ConfigJson.encodeToString(Config.serializer(), renamed)))
+        assertTrue(renamed.withName("a/.B", " ", "My Bank").names.isEmpty())
+        assertTrue(renamed.withName("a/.B", "My Bank", "My Bank").names.isEmpty())
+    }
+}
+
+class IconLibraryTest {
+    private fun lines(name: String) = File("src/main/assets/icons/$name.txt").readLines()
+    private val library = IconLibrary(IconLibrary.icons(lines("brands")), IconLibrary.icons(lines("lines")), IconLibrary.icons(lines("solid")), IconLibrary.words(lines("words")))
+    private val all = library.brands + library.lines + library.solid
+
+    @Test fun `every icon can be drawn, and none is there twice`() {
+        assertTrue("${all.size} icons", all.size > 20_000)
+        assertEquals(all.size, all.map { it.id }.toSet().size)
+        for (icon in all) for (part in icon.text.substringAfter(';').split('|')) {
+            assertTrue("${icon.id}: Android misplaces a relative move after a closed shape", 'm' !in part)
+            assertTrue(icon.id, part[0] in "SFE" && PathParser().parsePathString(part.drop(1)).toNodes().isNotEmpty())
+        }
+    }
+
+    @Test fun `icons are found in french and in english`() {
+        fun first(query: String, count: Int = 5) = library.find(query, all).take(count).map { it.name }
+        assertTrue("home" in first("maison"))
+        assertTrue("home" in first("Maisons"))
+        assertTrue("train" in first("train"))
+        assertTrue("dog" in first("chien"))
+        assertTrue("car" in first("car"))
+        assertEquals("whatsapp", first("WhatsApp").first())
+        assertTrue("phone-call" in first("telephone appel", 20))
+        assertTrue("nothing but what was asked", first("zzzz").isEmpty())
+        assertEquals("the logo in one word", "homeassistant", library.find("Home Assistant", library.brands).first().name)
+    }
+
+    @Test fun `every french word leads somewhere`() {
+        val lost = IconLibrary.words(lines("words")).keys.filter { library.find(it, all).isEmpty() }
+        assertTrue("$lost", lost.isEmpty())
+    }
+}
+
+class ArrangementTest {
+    private val apps = listOf("a", "b", "c", "d")
+    private fun Config.show(tab: String = "com", list: List<String> = apps, recents: List<String> = emptyList()) = arranged(tab, list, recents)
+    private fun Config.move(key: String, target: String, place: Drop.Place, tab: String = "com") = movedInDrawer(tab, show(tab), key, Drop(target, place))
+
+    @Test fun `by name, then by last use`() {
+        assertEquals(apps, Config().show())
+        assertEquals(listOf("c", "a", "b", "d"), Config(drawerSort = DrawerSort.RECENT).show(recents = listOf("c", "gone", "a")))
+    }
+
+    @Test fun `moving an app makes the order the user's own, in this tab only`() {
+        val moved = Config().move("d", "b", Drop.Place.BEFORE)
+        assertEquals(DrawerSort.CUSTOM, moved.drawerSort)
+        assertEquals(listOf("a", "d", "b", "c"), moved.show())
+        assertEquals(apps, moved.show(""))
+        assertEquals("a new app comes last", listOf("a", "d", "b", "c", "aa"), moved.show(list = listOf("a", "aa", "b", "c", "d")))
+        assertEquals("the order is kept while another sort is used", moved.show(), moved.copy(drawerSort = DrawerSort.NAME).copy(drawerSort = DrawerSort.CUSTOM).show())
+        assertEquals("dropped where it was", Config(), Config().move("b", "a", Drop.Place.AFTER))
+    }
+
+    @Test fun `folders are made, filled, sorted and undone`() {
+        val made = Config().joinedInDrawer("com", apps, "d", "b", "1", "Dossier")
+        assertEquals(listOf("folder:1", "a", "c"), made.show())
+        assertEquals("only in its category", apps, made.show(""))
+        assertEquals(listOf("b", "d"), made.show("folder:1", listOf("b", "d")))
+        val inside = made.movedInDrawer("folder:1", listOf("b", "d"), "d", Drop("b", Drop.Place.BEFORE))
+        assertEquals(listOf("d", "b"), inside.show("folder:1", listOf("b", "d")))
+        val more = made.joinedInDrawer("com", made.show(), "a", "folder:1", "x", "x")
+        assertEquals(listOf("folder:1", "c"), more.show())
+        assertEquals(listOf("folder:1", "a", "c", "d"), more.withInFolder("1", "a", false).withInFolder("1", "d", false).show())
+        assertEquals(apps, more.withoutFolder("1").show())
+        assertEquals(more, ConfigJson.decodeFromString(Config.serializer(), ConfigJson.encodeToString(Config.serializer(), more)))
+        assertTrue(more.withoutCategory("com").folders.isEmpty())
+    }
+
+    @Test fun `in the user's order, a folder takes the place of its first app and gives it back`() {
+        val own = Config().move("d", "a", Drop.Place.BEFORE) // d a b c
+        val made = own.joinedInDrawer("com", own.show(), "c", "a", "1", "Dossier")
+        assertEquals(listOf("d", "folder:1", "b"), made.show())
+        assertEquals(listOf("d", "folder:1", "c", "b"), made.withInFolder("1", "c", false).show())
+        assertEquals(listOf("d", "a", "c", "b"), made.withoutFolder("1").show())
+        assertEquals("a folder moves like an app", listOf("d", "b", "folder:1"), made.move("folder:1", "b", Drop.Place.AFTER).show())
+    }
+
+    @Test fun `an app is in one folder at most in each tab`() {
+        val two = Config(folders = listOf(AppFolder("1", "Un", "com", listOf("a")), AppFolder("2", "Deux", "com"), AppFolder("3", "Trois", "", listOf("a"))))
+        assertEquals(listOf(emptyList(), listOf("a"), listOf("a")), two.withInFolder("2", "a", true).folders.map { it.apps })
+    }
+
+    @Test fun `the middle of an icon joins, its sides move`() {
+        val cells = listOf(Cell("a", 0f, 0f, 100f, 100f), Cell("b", 100f, 0f, 100f, 100f), Cell("c", 0f, 110f, 100f, 100f))
+        assertEquals(Drop("b", Drop.Place.INTO), dropAt(cells, 150f, 50f, "a", true))
+        assertEquals(Drop("b", Drop.Place.BEFORE), dropAt(cells, 110f, 50f, "a", true))
+        assertEquals(Drop("b", Drop.Place.AFTER), dropAt(cells, 150f, 50f, "folder:1", false))
+        assertEquals("past the end of the last line", Drop("c", Drop.Place.AFTER), dropAt(cells, 180f, 160f, "a", true))
+        assertNull(dropAt(cells, 50f, 50f, "a", true))
+    }
+}
+
+class OptionsTest {
+    @Test fun `only what sindry news announces is offered`() {
+        assertFalse(NewsOptions(emptySet(), emptyList()).onArticles)
+        assertFalse("tags alone change nothing", NewsOptions(setOf("tags"), emptyList()).onArticles)
+        assertTrue(NewsOptions(setOf("tags", "less"), emptyList()).onArticles)
+        assertTrue(NewsOptions(setOf("hide_source"), emptyList()).onArticles)
+        assertEquals("lists that do not match are ignored", 0, NewsOptions.themes(listOf("a", "b"), listOf("A"), listOf(true, false)).size)
+        assertEquals("B", NewsOptions.themes(listOf("a", "b"), listOf("A", "B"), listOf(true, false))[1].name)
+    }
+
+    @Test fun `the clean home comes and goes`() {
+        val clean = Config(layout = HomeLayout.ARC).cleanToggled()
+        assertEquals(HomeLayout.MINIMAL, clean.layout)
+        assertEquals(HomeLayout.ARC, clean.cleanToggled().layout)
+        assertEquals("changed by hand in the meantime", HomeLayout.GRID, clean.copy(layout = HomeLayout.GRID).cleanToggled().cleanToggled().layout)
+        assertEquals("never stuck in the minimal layout", HomeLayout.FRAME, Config(layout = HomeLayout.MINIMAL).cleanToggled().layout)
     }
 }

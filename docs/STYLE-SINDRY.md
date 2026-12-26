@@ -86,6 +86,28 @@ Titres avec une majuscule au début seulement.
 - Sur l'accueil : le même fond de vagues sombres (`ic_launcher_background.xml`), un symbole blanc
   et une seule touche de jaune `#FFC42E`. Toujours une version monochrome.
 
+## Tuiles des Réglages rapides
+
+Demande de l'utilisateur (26/12/2026) : chaque application propose au moins quatre tuiles utiles.
+Modèle : `tiles/` et la section « Tuiles rapides » de `ui/SettingsPage.kt`.
+
+- Une bonne tuile agit d'un geste ou mène droit à une chose précise ; elle ne fait jamais qu'ouvrir
+  l'application.
+- État toujours vrai, même quand il a changé ailleurs. S'il manque une condition, l'appui mène à
+  l'écran qui la règle : jamais de tuile muette.
+- Nom de 18 caractères au plus, clair sans connaître l'application ; sous-titre court et utile
+  (Android 10 et plus). Icône Lucide en vecteur blanc, 24 dp, fond transparent, sans couleur imposée.
+- Un `TileService` par tuile, exporté, protégé par `BIND_QUICK_SETTINGS_TILE`, avec `ACTIVE_TILE` et
+  `requestListeningState` à chaque changement ; `TOGGLEABLE_TILE` pour les interrupteurs. Aucune
+  autorisation de plus. Le nom de la classe ne change plus après la sortie.
+- Ouvrir un écran : `startActivityAndCollapse(PendingIntent)` immuable dès Android 14, la forme
+  `Intent` avant. L'activité traite `onCreate` et `onNewIntent`.
+- Appui long (`QS_TILE_PREFERENCES`) : l'écran lié à cette tuile.
+- Écran verrouillé : ce qui montre du contenu personnel passe par `unlockAndRun`, et le sous-titre
+  n'en dit rien.
+- Réglages, section « Tuiles rapides » : une ligne par tuile, bouton « Ajouter » (Android 13 et plus)
+  ou « Ajoutée ». Sinon, la marche à suivre en deux phrases.
+
 ## Mouvement et gestes
 
 - Court et discret : 120 à 220 ms, fondu ou glissement. Rien ne bouge sans raison.

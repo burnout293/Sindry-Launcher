@@ -3,7 +3,6 @@ package io.github.burnout293.launcher.ui
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,12 +36,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.burnout293.launcher.R
 import io.github.burnout293.launcher.Runner
 import io.github.burnout293.launcher.news.Article
+import io.github.burnout293.launcher.news.NewsOptions
 import io.github.burnout293.launcher.news.NewsRepository
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -51,8 +51,11 @@ fun NewsPage(runner: Runner) {
     val shell = LocalShell.current
     val look = LocalLook.current
     val news by app.news.state.collectAsState()
+    val options by app.news.options.collectAsState()
+    val returns by runner.returns.collectAsState()
+    val installed = remember(returns, news) { app.news.isSindryNewsInstalled }
     LaunchedEffect(Unit) {
-        snapshotFlow { shell.x.value < .5f }.distinctUntilChanged().collect { if (it) app.news.refresh() }
+        snapshotFlow { shell.x.value < .5f }.distinctUntilChanged().collect { app.news.visible = it }
     }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -60,12 +63,14 @@ fun NewsPage(runner: Runner) {
         item("title") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.news), Modifier.weight(1f), style = Type.title)
+                if (installed) GlyphButton(R.drawable.g_external_link, stringResource(R.string.news_open)) { runner.openNews() }
+                if (options?.themes?.isNotEmpty() == true && options?.contains(NewsOptions.THEME) == true) GlyphButton(R.drawable.g_sliders_horizontal, stringResource(R.string.news_themes)) { shell.show(Sheet.NewsThemes) }
                 if (news.loading) CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), Color.White, 2.dp)
                 else GlyphButton(R.drawable.g_refresh_cw, stringResource(R.string.refresh)) { app.news.refresh(force = true) }
             }
         }
         // Shown only once Sindry News can really be downloaded.
-        if (NewsRepository.SINDRY_NEWS_PAGE.isNotEmpty() && !news.fromSindryNews && !app.news.isSindryNewsInstalled) item("offer") {
+        if (NewsRepository.SINDRY_NEWS_PAGE.isNotEmpty() && !news.fromSindryNews && !installed) item("offer") {
             Column(
                 Modifier.padding(vertical = 8.dp).fillMaxWidth().background(look.card, RoundedCornerShape(12.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -79,36 +84,41 @@ fun NewsPage(runner: Runner) {
         }
         itemsIndexed(news.articles, key = { _, article -> article.link }) { i, article ->
             // The first story that has a picture is given more room.
-            if (i == 0 && article.image != null) Headline(article) { runner.openLink(article.link) }
-            else Story(article, line = i > 0) { runner.openLink(article.link) }
+            // The menu only makes sense for what Sindry News chose.
+            val menu: (() -> Unit)? = if (news.fromSindryNews && options?.onArticles == true) ({ shell.show(Sheet.NewsArticle(article)) }) else null
+            if (i == 0 && article.image != null) Headline(article, menu) { runner.openLink(article.link) }
+            else Story(article, i > 0, menu) { runner.openLink(article.link) }
         }
     }
 }
 
 @Composable
-private fun Details(article: Article) = Text(
+private fun Details(article: Article, menu: (() -> Unit)?) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(details(article), Modifier.weight(1f), style = Type.small, color = LocalLook.current.dim)
+    if (menu != null) GlyphButton(R.drawable.g_ellipsis_vertical, stringResource(R.string.news_article_menu), onClick = menu)
+}
+
+private fun details(article: Article): String =
     listOfNotNull(article.theme, article.source).joinToString(", ") + ", " +
-        DateUtils.getRelativeTimeSpanString(article.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString().replaceFirstChar { it.lowercase() },
-    style = Type.small, color = LocalLook.current.dim,
-)
+        DateUtils.getRelativeTimeSpanString(article.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString().replaceFirstChar { it.lowercase() }
 
 @Composable
-private fun Headline(article: Article, onClick: () -> Unit) = Column(
-    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(top = 6.dp, bottom = 16.dp),
+private fun Headline(article: Article, menu: (() -> Unit)?, onClick: () -> Unit) = Column(
+    Modifier.fillMaxWidth().pressable(article.title, onClick, menu).padding(top = 6.dp, bottom = if (menu != null) 4.dp else 16.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
     Picture(article.image!!, 1200, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
     Text(article.title, Modifier.padding(top = 5.dp), style = Type.strong.copy(fontSize = 21.sp, lineHeight = 27.sp))
-    Details(article)
+    Details(article, menu)
 }
 
 @Composable
-private fun Story(article: Article, line: Boolean, onClick: () -> Unit) = Column(Modifier.clickable(role = Role.Button, onClick = onClick)) {
+private fun Story(article: Article, line: Boolean, menu: (() -> Unit)?, onClick: () -> Unit) = Column(Modifier.pressable(article.title, onClick, menu)) {
     if (line) HorizontalDivider(color = LocalLook.current.rule)
-    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = if (menu != null) 4.dp else 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (menu != null) 0.dp else 5.dp)) {
             Text(article.title, style = Type.strong)
-            Details(article)
+            Details(article, menu)
         }
         article.image?.let { Picture(it, 400, Modifier.size(96.dp, 78.dp)) }
     }

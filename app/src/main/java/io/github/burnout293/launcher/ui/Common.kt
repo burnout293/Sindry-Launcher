@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -226,12 +228,31 @@ fun Badge(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** An app in a list: icon and name. */
+/** An app in a list: icon and name. [movable] in [AppsGrid], which reads long presses itself. */
 @Composable
-fun AppCell(entry: AppEntry, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) = Column(
-    modifier.clip(RoundedCornerShape(12.dp)).pressable(entry.label, onClick, onLongClick).padding(vertical = 4.dp),
+fun AppCell(entry: AppEntry, modifier: Modifier = Modifier, onLongClick: () -> Unit, movable: Boolean = false, onClick: () -> Unit) = Column(
+    modifier.clip(RoundedCornerShape(12.dp)).then(if (movable) Modifier.held(entry.label, onLongClick, onClick) else Modifier.pressable(entry.label, onClick, onLongClick)).padding(vertical = 4.dp),
     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
 ) {
     AppIcon(entry)
     Text(entry.label, Modifier.padding(horizontal = 2.dp), style = Type.caption, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** What is inside a group or a folder, in small. */
+@Composable
+fun FourIcons(apps: List<AppEntry>) = Column {
+    apps.chunked(2).forEach { row -> Row { row.forEach { Box(Modifier.size(22.dp), Alignment.Center) { AppIcon(it, Modifier.requiredSize(52.dp).graphicsLayer { scaleX = .42f; scaleY = .42f }, badge = false) } } } }
+}
+
+/** Something to do, in a menu. */
+@Composable
+fun ActionLine(@DrawableRes glyph: Int, text: String, detail: String? = null, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 54.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+) {
+    Glyph(glyph, null)
+    Column(Modifier.weight(1f)) {
+        Text(text, style = Type.body)
+        if (detail != null) Text(detail, style = Type.small, color = LocalLook.current.dim)
+    }
 }
