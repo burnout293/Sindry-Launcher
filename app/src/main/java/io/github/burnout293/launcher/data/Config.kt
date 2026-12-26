@@ -66,8 +66,6 @@ data class SearchOptions(
 @Serializable
 data class Config(
     val layout: HomeLayout = HomeLayout.FRAME,
-    /** Where the "clean home" tile goes back to. */
-    val usualLayout: HomeLayout = HomeLayout.FRAME,
     val style: LookStyle = LookStyle.GLASS,
     val shape: IconShape = IconShape.NONE,
     val uncovered: Uncovered = Uncovered.WHITE,
@@ -105,9 +103,6 @@ data class Config(
         val next = swipes[app].orEmpty().let { if (action == Action.NONE) it - direction else it + (direction to action) }
         return copy(swipes = if (next.isEmpty()) swipes - app else swipes + (app to next))
     }
-
-    /** To the minimal layout, or back to the usual one. */
-    fun cleanToggled(): Config = if (layout == HomeLayout.MINIMAL) copy(layout = usualLayout.takeIf { it != HomeLayout.MINIMAL } ?: HomeLayout.FRAME) else copy(layout = HomeLayout.MINIMAL, usualLayout = layout)
 
     /** An empty [name], or the [own] name of the app, undoes the change. */
     fun withName(app: String, name: String, own: String): Config {

@@ -422,12 +422,4 @@ class OptionsTest {
         assertEquals("lists that do not match are ignored", 0, NewsOptions.themes(listOf("a", "b"), listOf("A"), listOf(true, false)).size)
         assertEquals("B", NewsOptions.themes(listOf("a", "b"), listOf("A", "B"), listOf(true, false))[1].name)
     }
-
-    @Test fun `the clean home comes and goes`() {
-        val clean = Config(layout = HomeLayout.ARC).cleanToggled()
-        assertEquals(HomeLayout.MINIMAL, clean.layout)
-        assertEquals(HomeLayout.ARC, clean.cleanToggled().layout)
-        assertEquals("changed by hand in the meantime", HomeLayout.GRID, clean.copy(layout = HomeLayout.GRID).cleanToggled().cleanToggled().layout)
-        assertEquals("never stuck in the minimal layout", HomeLayout.FRAME, Config(layout = HomeLayout.MINIMAL).cleanToggled().layout)
-    }
 }

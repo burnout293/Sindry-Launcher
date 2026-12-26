@@ -82,14 +82,6 @@ fun Root(activity: MainActivity, app: LauncherApp) {
         // Opaque pages hide the wallpaper: no need to blur it.
         if (config.style != LookStyle.GLASS || !canBlur) activity.blur(0f) else snapshotFlow { if (shell.settings) 0f else shell.away }.collect(activity::blur)
     }
-    LaunchedEffect(Unit) {
-        activity.asked.collect { place ->
-            if (place != null) {
-                activity.asked.value = null
-                runner.go(place)
-            }
-        }
-    }
     LaunchedEffect(Unit) { if (!app.store.config.value.welcomed) shell.show(Sheet.Welcome) }
     // Home is the end of the road: back never leaves it.
     BackHandler { shell.back() }

@@ -17,8 +17,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import io.github.burnout293.launcher.data.HomeItem
 import io.github.burnout293.launcher.data.ItemKind
 import io.github.burnout293.launcher.system.Phone
-import io.github.burnout293.launcher.tiles.Place
-import io.github.burnout293.launcher.tiles.Tiles
 import io.github.burnout293.launcher.ui.Root
 import io.github.burnout293.launcher.ui.Shell
 import java.util.function.Consumer
@@ -38,9 +36,6 @@ class MainActivity : ComponentActivity() {
     /** Grows each time the launcher comes back, to check again what the user may have changed in Android's settings. */
     val returns = MutableStateFlow(0)
 
-    /** Where a tile asked to go; the interface goes there once it exists. */
-    val asked = MutableStateFlow<Place?>(null)
-
     private var afterUnlock: (() -> Unit)? = null
     private val unlocker = registerForActivityResult(StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK) afterUnlock?.invoke()
@@ -57,8 +52,6 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         pendingWidget = savedInstanceState?.getInt(PENDING) ?: 0
         if (Build.VERSION.SDK_INT >= 31) watchBlur()
-        // Android gives the old intent again when it brings the activity back.
-        if (savedInstanceState == null) asked.value = Tiles.placeOf(intent)
         setContent { Root(this, app) }
     }
 
@@ -70,7 +63,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN) shell?.home()
-        Tiles.placeOf(intent)?.let { asked.value = it }
     }
 
     override fun onStart() {
@@ -81,7 +73,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         returns.value++
-        Tiles.refreshOnce(this)
         // The window has no token before it is attached.
         window.decorView.post { app.wallpaper.greet(window.decorView.windowToken) }
     }

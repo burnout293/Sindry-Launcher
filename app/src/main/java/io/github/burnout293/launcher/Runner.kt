@@ -14,7 +14,6 @@ import io.github.burnout293.launcher.news.NewsOptions
 import io.github.burnout293.launcher.news.NewsRepository
 import io.github.burnout293.launcher.system.LockService
 import io.github.burnout293.launcher.system.Phone
-import io.github.burnout293.launcher.tiles.Place
 import io.github.burnout293.launcher.ui.Sheet
 import io.github.burnout293.launcher.ui.Shell
 import kotlinx.coroutines.launch
@@ -61,27 +60,6 @@ class Runner(private val activity: MainActivity, private val app: LauncherApp, p
                 }
                 done != null -> shell.say(done, undo)
             }
-        }
-    }
-
-    /** Where a tile leads. */
-    fun go(place: Place) {
-        val drawer = app.store.config.value.layout != HomeLayout.NO_DRAWER
-        when (place) {
-            Place.SEARCH -> shell.search(people = false)
-            Place.PEOPLE -> shell.search(people = true)
-            Place.APPS -> {
-                shell.home()
-                if (drawer) shell.openDrawer(true)
-            }
-            Place.SORT -> if (drawer) {
-                shell.home()
-                shell.openDrawer(true)
-                shell.show(Sheet.Sort(""))
-            } else shell.openSettings(R.string.layout)
-            Place.SEARCH_SETTINGS -> shell.openSettings(R.string.search)
-            Place.LAYOUT_SETTINGS -> shell.openSettings(R.string.layout)
-            Place.SETUP -> shell.openSettings(R.string.setup)
         }
     }
 

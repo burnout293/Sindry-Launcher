@@ -88,8 +88,9 @@ Titres avec une majuscule au début seulement.
 
 ## Tuiles des Réglages rapides
 
-Demande de l'utilisateur (26/12/2026) : chaque application propose au moins quatre tuiles utiles.
-Modèle : `tiles/` et la section « Tuiles rapides » de `ui/SettingsPage.kt`.
+Choix de l'utilisateur (26/12/2026) : Launcher aucune ; Explorer « Accès PC » et « Envoi QR » ; News
+« Télécharger les actus » ; Wallpapers quatre au plus, réglables. Ne pas en ajouter sans sa demande.
+Modèle de code : `tiles/` du Launcher 0.2.0, dans l'historique (commit `3e60dd3`).
 
 - Une bonne tuile agit d'un geste ou mène droit à une chose précise ; elle ne fait jamais qu'ouvrir
   l'application.

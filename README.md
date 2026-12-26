@@ -14,7 +14,6 @@ catégories, un glissé différent dans chaque direction. Usage personnel, sans 
 | **Recherche** | contacts, applications et leurs raccourcis, web, calculs, réglages du téléphone |
 | **Actualités** | page de gauche, articles de Sindry News si elle est installée, avec ses thèmes et ses sources à régler sur place, sinon fil standard ([contrat](docs/SINDRY-NEWS.md)) |
 | **Icônes** | packs du Play Store, plus de 22 000 icônes et logos libres dans l'application (recherche en français, sans Internet), blanc automatique pour les autres, forme, pastilles, choix appli par appli |
-| **Tuiles rapides** | recherche, contacts, tiroir, accueil épuré, et verrouillage dans la version complète |
 | **Et aussi** | applications cachées derrière l'empreinte, sauvegarde dans un fichier, trois styles |
 
 ## Installer
@@ -29,7 +28,7 @@ l'application*, touche ⋮ en haut à droite, puis **Autoriser les paramètres r
 
 **« Application non installée »** : certains téléphones refusent une application hors du Play Store
 qui déclare un service d'accessibilité ou un accès aux notifications. La **version légère** n'a ni
-l'un ni l'autre : tout y est, sauf le verrouillage (geste et tuile) et les pastilles. Les deux versions
+l'un ni l'autre : tout y est, sauf le verrouillage par geste et les pastilles. Les deux versions
 ont la même signature : on passe de l'une à l'autre sans désinstaller, donc sans perdre ses réglages.
 
 Pour revenir à ton ancien launcher : *Paramètres > Applications par défaut > Application d'accueil*.
@@ -87,7 +86,6 @@ sources : garde-la à part, sans elle une mise à jour ne s'installe plus.
 | `icons/` | packs d'icônes, bibliothèque (`IconLibrary.kt`, fichiers écrits par `tools/icons.mjs`) et dessin des icônes |
 | `search/`, `news/` | recherche, fil d'actualités |
 | `system/` | verrouillage, pastilles, lien avec le fond d'écran |
-| `tiles/` | tuiles des Réglages rapides |
 | `ui/` | navigation entre les pages (`Shell.kt`), écrans et panneaux |
 | `data/` | toute la configuration, dans un seul fichier JSON |
 

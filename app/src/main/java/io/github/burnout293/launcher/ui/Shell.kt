@@ -49,14 +49,6 @@ class Shell(private val scope: CoroutineScope, private val readingTime: (millis:
     var homePages by mutableIntStateOf(1)
     var hasNews by mutableStateOf(true)
     var settings by mutableStateOf(false)
-    /** The section of the settings to show first. */
-    var settingsAt by mutableStateOf<Int?>(null)
-
-    /** The search shows the contacts only. */
-    var peopleOnly by mutableStateOf(false)
-
-    /** Grows when a tile asks for the search: the keyboard must come even if the page is already there. */
-    var searches by mutableIntStateOf(0)
     var editing by mutableStateOf(false)
     val sheets = mutableStateListOf<Sheet>()
     var radial by mutableStateOf<Radial?>(null)
@@ -149,30 +141,11 @@ class Shell(private val scope: CoroutineScope, private val readingTime: (millis:
 
     /** The home button: back to the first home page, whatever is open. */
     fun home() {
-        clear()
-        openDrawer(false)
-        go(1)
-    }
-
-    /** Straight to the search, whatever is open. */
-    fun search(people: Boolean) {
-        clear()
-        openDrawer(false)
-        peopleOnly = people
-        searches++
-        go(searchPage)
-    }
-
-    fun openSettings(section: Int) {
-        clear()
-        settingsAt = section
-        settings = true
-    }
-
-    fun clear() {
         sheets.clear()
         settings = false
         editing = false
+        openDrawer(false)
+        go(1)
     }
 
     /** The back button. */
