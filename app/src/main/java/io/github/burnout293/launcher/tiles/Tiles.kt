@@ -59,7 +59,7 @@ object Tiles {
         _added.value = if (there) now + service.name else now - service.name
     }
 
-    /** Something a tile shows may have changed: Android then lets them draw themselves again. */
+    /** Something a tile shows may have changed: Android then lets them draw themselves again. It reads "call" and "lock" by itself, each time the panel opens. */
     fun refresh(context: Context) = QuickTile.offered.filter { it.service.name in added(context).value.orEmpty() }.forEach {
         try {
             TileService.requestListeningState(context, ComponentName(context, it.service))
@@ -68,15 +68,15 @@ object Tiles {
         }
     }
 
-    private var seen: Any? = null
+    private var refreshed = false
 
     /**
-     * The same, but only when what [facts] says is new since the last time. Android holds on to a tile it has
-     * just read: if the app is updated at that moment, some versions leave the tile dead in the panel.
+     * Once each time the app starts, so that no tile stays gray after an update. Not more: Android holds on to a
+     * tile it has just read, and if the app is updated at that moment some versions leave it dead in the panel.
      */
-    fun refresh(context: Context, facts: Any) {
-        if (seen == facts) return
-        seen = facts
+    fun refreshOnce(context: Context) {
+        if (refreshed) return
+        refreshed = true
         refresh(context)
     }
 

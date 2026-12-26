@@ -95,11 +95,17 @@ Modèle : `tiles/` et la section « Tuiles rapides » de `ui/SettingsPage.kt`.
   l'application.
 - État toujours vrai, même quand il a changé ailleurs. S'il manque une condition, l'appui mène à
   l'écran qui la règle : jamais de tuile muette.
-- Nom de 18 caractères au plus, clair sans connaître l'application ; sous-titre court et utile
-  (Android 10 et plus). Icône Lucide en vecteur blanc, 24 dp, fond transparent, sans couleur imposée.
-- Un `TileService` par tuile, exporté, protégé par `BIND_QUICK_SETTINGS_TILE`, avec `ACTIVE_TILE` et
-  `requestListeningState` à chaque changement ; `TOGGLEABLE_TILE` pour les interrupteurs. Aucune
-  autorisation de plus. Le nom de la classe ne change plus après la sortie.
+- Nom de 13 caractères au plus, clair sans connaître l'application. Sous-titre (Android 10 et plus)
+  parfois coupé après 6 lettres : l'essentiel d'abord, rien d'indispensable ; la page « Tuiles
+  rapides » explique chacune. Icône Lucide en vecteur blanc, 24 dp, fond transparent, sans couleur
+  imposée.
+- Un `TileService` par tuile, exporté, protégé par `BIND_QUICK_SETTINGS_TILE` ; `TOGGLEABLE_TILE`
+  pour les interrupteurs. Aucune autorisation de plus. Le nom de la classe ne change plus après la sortie.
+- État qui ne dépend que de l'application : `ACTIVE_TILE`, et `requestListeningState` quand il change,
+  pas à chaque retour dans l'application. État qui dépend d'Android (réseau, autorisation,
+  verrouillage) : sans `ACTIVE_TILE`, Android relit la tuile à chaque ouverture du volet.
+- Application fermée, Android 14 refuse de lancer un service de premier plan depuis une tuile
+  (`ForegroundServiceStartNotAllowedException`) : se replier sur un écran de l'application.
 - Ouvrir un écran : `startActivityAndCollapse(PendingIntent)` immuable dès Android 14, la forme
   `Intent` avant. L'activité traite `onCreate` et `onNewIntent`.
 - Appui long (`QS_TILE_PREFERENCES`) : l'écran lié à cette tuile.

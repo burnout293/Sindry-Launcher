@@ -16,8 +16,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.burnout293.launcher.data.HomeItem
 import io.github.burnout293.launcher.data.ItemKind
-import io.github.burnout293.launcher.search.Contacts
-import io.github.burnout293.launcher.system.LockService
 import io.github.burnout293.launcher.system.Phone
 import io.github.burnout293.launcher.tiles.Place
 import io.github.burnout293.launcher.tiles.Tiles
@@ -83,8 +81,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         returns.value++
-        // A permission or a service may have changed in Android's settings.
-        Tiles.refresh(this, facts = Contacts.allowed(this) to LockService.isEnabled(this))
+        Tiles.refreshOnce(this)
         // The window has no token before it is attached.
         window.decorView.post { app.wallpaper.greet(window.decorView.windowToken) }
     }

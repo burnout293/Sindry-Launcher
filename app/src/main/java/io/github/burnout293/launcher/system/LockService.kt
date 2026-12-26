@@ -7,7 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import io.github.burnout293.launcher.BuildConfig
-import io.github.burnout293.launcher.tiles.Tiles
 
 /**
  * Locks the screen as the power button does, so that fingerprint unlocking keeps working.
@@ -16,12 +15,10 @@ import io.github.burnout293.launcher.tiles.Tiles
 class LockService : AccessibilityService() {
     override fun onServiceConnected() {
         running = this
-        Tiles.refresh(this)
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         running = null
-        Tiles.refresh(this)
         return super.onUnbind(intent)
     }
 
