@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.burnout293.launcher.R
 import io.github.burnout293.launcher.data.Direction
 import io.github.burnout293.launcher.news.Article
 import kotlin.math.abs
@@ -49,6 +50,7 @@ class Shell(private val scope: CoroutineScope, private val readingTime: (millis:
     var homePages by mutableIntStateOf(1)
     var hasNews by mutableStateOf(true)
     var settings by mutableStateOf(false)
+    var atUpdates by mutableStateOf(false)
     var editing by mutableStateOf(false)
     val sheets = mutableStateListOf<Sheet>()
     var radial by mutableStateOf<Radial?>(null)
@@ -56,7 +58,8 @@ class Shell(private val scope: CoroutineScope, private val readingTime: (millis:
         private set
     private var messageJob: Job? = null
 
-    data class Message(val text: String, val undo: (() -> Unit)?)
+    /** [act] is what its button does: takes back what was just done, unless [label] says otherwise. */
+    data class Message(val text: String, val act: (() -> Unit)?, val label: Int = R.string.undo)
 
     data class Radial(val app: String, val x: Float, val y: Float, val direction: Direction?)
 
@@ -124,12 +127,12 @@ class Shell(private val scope: CoroutineScope, private val readingTime: (millis:
         sheets.removeLastOrNull()
     }
 
-    /** A short message; [undo] puts back what was just changed. */
-    fun say(text: String, undo: (() -> Unit)? = null) {
+    /** A short message; its button puts back what was just changed, unless [label] says otherwise. */
+    fun say(text: String, label: Int = R.string.undo, act: (() -> Unit)? = null) {
         messageJob?.cancel()
-        message = Message(text, undo)
+        message = Message(text, act, label)
         messageJob = scope.launch {
-            delay(readingTime(if (undo != null) 8_000 else 2_400, undo != null).toLong())
+            delay(readingTime(if (act != null) 8_000 else 2_400, act != null).toLong())
             message = null
         }
     }
@@ -146,6 +149,13 @@ class Shell(private val scope: CoroutineScope, private val readingTime: (millis:
         editing = false
         openDrawer(false)
         go(1)
+    }
+
+    /** The settings, at the updates. */
+    fun openUpdates() {
+        home()
+        settings = true
+        atUpdates = true
     }
 
     /** The back button. */

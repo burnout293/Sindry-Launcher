@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.burnout293.launcher.LauncherApp
 import io.github.burnout293.launcher.MainActivity
 import io.github.burnout293.launcher.R
@@ -61,6 +62,12 @@ import io.github.burnout293.launcher.data.LookStyle
 import io.github.burnout293.launcher.home.HomeScreen
 import io.github.burnout293.launcher.system.BadgeService
 import io.github.burnout293.launcher.system.Phone
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 @Composable
 fun Root(activity: MainActivity, app: LauncherApp) {
@@ -83,6 +90,26 @@ fun Root(activity: MainActivity, app: LauncherApp) {
         if (config.style != LookStyle.GLASS || !canBlur) activity.blur(0f) else snapshotFlow { if (shell.settings) 0f else shell.away }.collect(activity::blur)
     }
     LaunchedEffect(Unit) { if (!app.store.config.value.welcomed) shell.show(Sheet.Welcome) }
+    LaunchedEffect(Unit) {
+        activity.toUpdates.collect {
+            if (it) shell.openUpdates()
+            activity.toUpdates.value = false
+        }
+    }
+    LifecycleResumeEffect(Unit) {
+        // Only counts as said once it had time to be read: the user may be on their way to an app.
+        val saying = scope.launch {
+            app.updates.state.map { it.unsaid }.distinctUntilChanged().filterNotNull().collectLatest { news ->
+                shell.say(news, R.string.see) {
+                    app.updates.heard()
+                    shell.openUpdates()
+                }
+                delay(3_000)
+                app.updates.heard()
+            }
+        }
+        onPauseOrDispose { saying.cancel() }
+    }
     // Home is the end of the road: back never leaves it.
     BackHandler { shell.back() }
 
@@ -201,9 +228,9 @@ private fun Message(modifier: Modifier) {
         val ink = Color(0xFF16202B)
         Row(Modifier.background(Color(0xFFF4F6F8), RoundedCornerShape(10.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(last.text, Modifier.weight(1f, fill = false).padding(vertical = 11.dp), style = Type.label, color = ink)
-            last.undo?.let { undo ->
-                Box(Modifier.padding(start = 6.dp).heightIn(min = 44.dp).clickable(role = Role.Button) { shell.hush(); undo() }.padding(horizontal = 10.dp), Alignment.Center) {
-                    Text(stringResource(R.string.undo), style = Type.label.copy(textDecoration = TextDecoration.Underline), color = ink)
+            last.act?.let { act ->
+                Box(Modifier.padding(start = 6.dp).heightIn(min = 44.dp).clickable(role = Role.Button) { shell.hush(); act() }.padding(horizontal = 10.dp), Alignment.Center) {
+                    Text(stringResource(last.label), style = Type.label.copy(textDecoration = TextDecoration.Underline), color = ink)
                 }
             }
         }

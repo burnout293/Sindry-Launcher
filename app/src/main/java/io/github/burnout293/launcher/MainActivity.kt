@@ -36,6 +36,9 @@ class MainActivity : ComponentActivity() {
     /** Grows each time the launcher comes back, to check again what the user may have changed in Android's settings. */
     val returns = MutableStateFlow(0)
 
+    /** Asked by a notification: the settings, at the updates. */
+    val toUpdates = MutableStateFlow(false)
+
     private var afterUnlock: (() -> Unit)? = null
     private val unlocker = registerForActivityResult(StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK) afterUnlock?.invoke()
@@ -52,6 +55,8 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         pendingWidget = savedInstanceState?.getInt(PENDING) ?: 0
         if (Build.VERSION.SDK_INT >= 31) watchBlur()
+        // Not when Android rebuilds the screen later on.
+        toUpdates.value = savedInstanceState == null && intent.action == UPDATES
         setContent { Root(this, app) }
     }
 
@@ -63,6 +68,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN) shell?.home()
+        if (intent.action == UPDATES) toUpdates.value = true
     }
 
     override fun onStart() {
@@ -72,9 +78,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        app.visible = true
         returns.value++
         // The window has no token before it is attached.
         window.decorView.post { app.wallpaper.greet(window.decorView.windowToken) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        app.visible = false
     }
 
     override fun onStop() {
@@ -169,9 +181,10 @@ class MainActivity : ComponentActivity() {
         pendingWidget = 0
     }
 
-    private companion object {
-        const val PENDING = "pendingWidget"
-        const val CONFIGURE = 293
-        const val MAX_BLUR_DP = 26
+    companion object {
+        const val UPDATES = "updates"
+        private const val PENDING = "pendingWidget"
+        private const val CONFIGURE = 293
+        private const val MAX_BLUR_DP = 26
     }
 }

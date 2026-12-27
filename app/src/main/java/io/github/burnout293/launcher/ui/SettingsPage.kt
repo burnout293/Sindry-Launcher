@@ -156,6 +156,8 @@ fun SettingsPage(activity: MainActivity, runner: Runner) {
                 }
             }
 
+            UpdatesSection(activity, runner)
+
             Section(R.string.about, null) {
                 Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = Type.body)
                 Text(stringResource(R.string.about_private), Modifier.padding(top = 8.dp), style = Type.small, color = look.dim)
@@ -166,7 +168,7 @@ fun SettingsPage(activity: MainActivity, runner: Runner) {
 }
 
 @Composable
-private fun Section(title: Int, why: Int?, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+internal fun Section(title: Int, why: Int?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxWidth().padding(bottom = 18.dp)) {
     HorizontalDivider(Modifier.padding(bottom = 16.dp), color = LocalLook.current.rule)
     Text(stringResource(title), Modifier.padding(bottom = 8.dp).semantics { heading() }, style = Type.strong.copy(fontSize = Type.heading.fontSize * .88f))
     if (why != null) Text(stringResource(why), Modifier.padding(bottom = 10.dp), style = Type.small, color = LocalLook.current.dim)

@@ -58,7 +58,7 @@ class Runner(private val activity: MainActivity, private val app: LauncherApp, p
                     onFail()
                     shell.say(answer.message ?: text(R.string.news_silent))
                 }
-                done != null -> shell.say(done, undo)
+                done != null -> shell.say(done, act = undo)
             }
         }
     }

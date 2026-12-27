@@ -26,8 +26,8 @@ android {
         applicationId = "io.github.burnout293.launcher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.2.1"
+        versionCode = 6
+        versionName = "0.3.0"
         buildConfigField("boolean", "SERVICES", "true")
     }
 
@@ -76,6 +76,10 @@ android {
         localeFilters += listOf("fr")
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     lint {
         warningsAsErrors = false
         abortOnError = true
@@ -94,4 +98,5 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }

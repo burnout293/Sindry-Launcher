@@ -14,6 +14,7 @@ catégories, un glissé différent dans chaque direction. Usage personnel, sans 
 | **Recherche** | contacts, applications et leurs raccourcis, web, calculs, réglages du téléphone |
 | **Actualités** | page de gauche, articles de Sindry News si elle est installée, avec ses thèmes et ses sources à régler sur place, sinon fil standard ([contrat](docs/SINDRY-NEWS.md)) |
 | **Icônes** | packs du Play Store, plus de 22 000 icônes et logos libres dans l'application (recherche en français, sans Internet), blanc automatique pour les autres, forme, pastilles, choix appli par appli |
+| **Mises à jour** | depuis les versions publiées ici : automatique (écran éteint), prévenir ou ne rien faire ; données mobiles au choix |
 | **Et aussi** | applications cachées derrière l'empreinte, sauvegarde dans un fichier, trois styles |
 
 ## Installer
@@ -54,7 +55,14 @@ rangent les icônes toutes seules, dans l'ordre que tu leur donnes.
 | Accessibilité | verrouiller l'écran sans perdre l'empreinte. Le service ne lit rien à l'écran | non |
 | Accès aux notifications | compter les notifications. Leur contenu n'est ni lu ni gardé | non |
 | Contacts, téléphone | la recherche, et l'appel direct si tu l'actives | non |
-| Internet | actualités et suggestions de recherche. Rien d'autre | |
+| Internet | actualités, suggestions de recherche et nouvelles versions. Rien d'autre | |
+| Installer des applis | installer les nouvelles versions de Sindry Launcher, et rien d'autre. Demandé quand tu choisis *Automatique* ou touches *Installer* | non |
+| Notifications | annoncer une nouvelle version, et rien d'autre. Demandé quand tu choisis un comportement | non |
+
+Pour chercher une nouvelle version, l'application interroge GitHub une fois par jour, sans rien envoyer
+sur toi ni sur ton téléphone. Une version est refusée si son adresse, sa taille, son empreinte, son nom,
+son numéro ou sa signature ne conviennent pas ; la version légère ne devient jamais la complète, ni l'inverse.
+Sans le droit de notifier, l'annonce se fait une fois sur l'accueil.
 
 ## Avec Sindry Wallpapers
 
@@ -86,6 +94,7 @@ sources : garde-la à part, sans elle une mise à jour ne s'installe plus.
 | `icons/` | packs d'icônes, bibliothèque (`IconLibrary.kt`, fichiers écrits par `tools/icons.mjs`) et dessin des icônes |
 | `search/`, `news/` | recherche, fil d'actualités |
 | `system/` | verrouillage, pastilles, lien avec le fond d'écran |
+| `update/` | nouvelles versions depuis GitHub, sans lien avec le reste ([reprise dans une autre appli](app/src/main/java/io/github/burnout293/launcher/update/README.md)) |
 | `ui/` | navigation entre les pages (`Shell.kt`), écrans et panneaux |
 | `data/` | toute la configuration, dans un seul fichier JSON |
 

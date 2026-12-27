@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- News and search suggestions. -->
+    <!-- News, search suggestions, and new versions of this app. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The articles chosen by Sindry News, which only apps signed with the same key can read. -->
     <uses-permission android:name="io.github.burnout293.news.READ" />
@@ -13,6 +13,11 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Installs a new version of this app, from its own releases on GitHub. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Tells about them; asked for when the user chooses what to do of new versions. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Icon packs, widgets, and what each app can do: a launcher deals with all apps. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -56,6 +61,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".update.UpdateWork"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".update.UpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".system.LockService"
