@@ -94,7 +94,7 @@ elle, ne va jamais dans les fichiers du dépôt ni dans une version publiée.
 
 Ensuite, à chaque version : onglet *Actions*, *Publier*, *Run workflow*. GitHub teste, signe, contrôle
 et publie la version écrite dans `app/build.gradle.kts`, avec le texte de `nouveautes/<version>.md` s'il
-existe. Il garde les 3 derniers correctifs, la dernière version de la mineure précédente et celle de la
+existe. Les lignes de ce fichier qui commencent par « - » s'affichent aussi dans Réglages > Mises à jour. Il garde les 3 derniers correctifs, la dernière version de la mineure précédente et celle de la
 majeure précédente. Une version déjà publiée n'est jamais remplacée.
 
 ## Le code

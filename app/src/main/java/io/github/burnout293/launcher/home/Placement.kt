@@ -131,6 +131,13 @@ object Homes {
         }
     }
 
+    /** What the home screen shows of its [plan]: the [apps] that are there and not [hidden]. */
+    fun shown(layout: HomeLayout, plan: HomePlan, apps: Collection<String>, hidden: Set<String>): HomePlan {
+        val visible = apps.filterTo(LinkedHashSet()) { it !in hidden }
+        val kept = HomePlan(plan.items.filter { it.kind != ItemKind.APP || it.ref in visible }, plan.dock.filter { it in visible })
+        return if (layout == HomeLayout.NO_DRAWER) complete(kept, visible.toList()) else kept
+    }
+
     /** Without a drawer every app must be on a page: the ones not placed yet come last. */
     fun complete(plan: HomePlan, visible: List<String>): HomePlan {
         val known = visible.toSet()

@@ -9,9 +9,10 @@ Fichiers à reprendre, dans `app/src/main/java/io/github/burnout293/launcher/` :
 | Fichier | Contenu |
 |---|---|
 | `ui/Look.kt` | couleurs des trois apparences, textes |
-| `ui/Common.kt` | boutons, puces, interrupteurs, lignes, champ de saisie |
+| `ui/Common.kt` | boutons, puces, interrupteurs, lignes, champ de saisie ; rubriques, choix en aperçu, choix expliqués, faits, fond des aperçus |
 | `ui/Root.kt` | feuille qui monte du bas, message bref |
-| `ui/SettingsPage.kt` | page de réglages et ses sections |
+| `ui/SettingsPage.kt` | réglages : liste des rubriques, pages, recherche |
+| `ui/Topics.kt` | rubriques, parties et recherche dans les réglages |
 | `MainActivity.kt` | flou du fond d'écran (`watchBlur`, `blur`) |
 | `res/values/themes.xml` | fenêtre transparente au-dessus du fond d'écran |
 | `res/font/archivo.ttf`, `res/drawable/g_*.xml` | police et icônes |
@@ -116,6 +117,18 @@ Modèle de code : `tiles/` du Launcher 0.2.0, dans l'historique (commit `3e60dd3
   sur toutes les versions d'Android : sinon le volet reste ouvert ou l'appui se perd.
 - Réglages, section « Tuiles rapides » : une ligne par tuile, bouton « Ajouter » (Android 13 et plus)
   ou « Ajoutée ». Sinon, la marche à suivre en deux phrases.
+
+## Page Réglages
+
+Le modèle commun est dans Sindry Core, `docs/REGLAGES.md`. Briques à reprendre de `ui/Common.kt` :
+
+- `TopicLine` : une rubrique, avec l'état actuel en dessous. `SearchButton` : le champ qui ouvre la recherche.
+- `PreviewChoices` : choix côte à côte avec un aperçu dessiné, et la phrase du choix fait. Deux colonnes en
+  très grand texte. `waves` remplace le fond d'écran, avec sa teinte quand Android la donne.
+- `ExplainedChoices` : choix l'un sous l'autre, chacun avec sa phrase. `Facts` : ce qui est compris, puis non.
+
+`Topics.kt` tient la liste des pages et de leurs parties. Les pages se construisent à partir d'elle et la
+recherche la lit : un nouveau réglage s'ajoute donc dans `Part`, avec ses mots, puis dans `PartContent`.
 
 ## Mouvement et gestes
 

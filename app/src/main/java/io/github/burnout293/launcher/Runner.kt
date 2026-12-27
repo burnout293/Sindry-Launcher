@@ -88,7 +88,7 @@ class Runner(private val activity: MainActivity, private val app: LauncherApp, p
             Action.SHADE -> if (!Phone.openShade(activity)) shell.say(text(R.string.shade_failed))
             Action.HIDDEN -> activity.unlock(text(R.string.hidden_apps)) { shell.show(Sheet.Hidden) }
             Action.NEXT_WALLPAPER -> if (!app.wallpaper.next(window)) shell.say(text(R.string.next_needs_wallpapers))
-            Action.SETTINGS -> shell.settings = true
+            Action.SETTINGS -> shell.openSettings()
         }
     }
 

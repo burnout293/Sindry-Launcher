@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,16 +40,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.burnout293.launcher.R
 import io.github.burnout293.launcher.apps.AppEntry
 import io.github.burnout293.launcher.data.BadgeMode
 import io.github.burnout293.launcher.data.Direction
@@ -127,8 +136,11 @@ fun ValueLine(text: String, value: String, onClick: () -> Unit) = Row(
     ) { Text(value, style = Type.body, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
+/** [lines]: how much of [detail] is shown. An explanation is never cut. */
 @Composable
-fun ListLine(title: String, detail: String? = null, onClick: (() -> Unit)? = null, leading: @Composable () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) = Row(
+fun ListLine(
+    title: String, detail: String? = null, onClick: (() -> Unit)? = null, leading: @Composable () -> Unit, lines: Int = 2, trailing: @Composable RowScope.() -> Unit = {},
+) = Row(
     Modifier.fillMaxWidth().heightIn(min = 58.dp).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp),
 ) {
@@ -136,7 +148,7 @@ fun ListLine(title: String, detail: String? = null, onClick: (() -> Unit)? = nul
     Box(Modifier.width(52.dp), Alignment.Center) { leading() }
     Column(Modifier.weight(1f)) {
         Text(title, style = Type.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (detail != null) Text(detail, style = Type.small, color = LocalLook.current.dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (detail != null) Text(detail, style = Type.small, color = LocalLook.current.dim, maxLines = lines, overflow = TextOverflow.Ellipsis)
     }
     trailing()
 }
@@ -255,4 +267,121 @@ fun ActionLine(@DrawableRes glyph: Int, text: String, detail: String? = null, on
         Text(text, style = Type.body)
         if (detail != null) Text(detail, style = Type.small, color = LocalLook.current.dim)
     }
+}
+
+/** A page of the settings, in their list: its name, and what is chosen there now. */
+@Composable
+fun TopicLine(@DrawableRes glyph: Int, title: String, detail: String, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 66.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 9.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+) {
+    Glyph(glyph, null)
+    Column(Modifier.weight(1f)) {
+        Text(title, style = Type.strong)
+        Text(detail, style = Type.small, color = LocalLook.current.dim)
+    }
+    Glyph(R.drawable.g_chevron_up, null, Modifier.graphicsLayer { rotationZ = 90f }, 18.dp, LocalLook.current.dim)
+}
+
+/** Looks like a [Field], and opens the page where one can type. */
+@Composable
+fun SearchButton(hint: String, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(CircleShape).background(LocalLook.current.card)
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    Glyph(R.drawable.g_search, null, size = 20.dp)
+    Text(hint, style = Type.body, color = LocalLook.current.dim)
+}
+
+/** A choice with a sentence of its own, and a drawing of what it gives for [PreviewChoices]. */
+class Option<T>(val value: T, val name: String, val why: String, val preview: @Composable () -> Unit = {})
+
+/** Choices side by side, each with its drawing. The sentence is the one of the choice made. */
+@Composable
+fun <T> PreviewChoices(options: List<Option<T>>, chosen: T, columns: Int = 3, onChoose: (T) -> Unit) {
+    val look = LocalLook.current
+    // Very large text: names need more room than a third of the screen.
+    val across = if (LocalDensity.current.fontScale > 1.3f) minOf(2, columns) else columns
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.chunked(across).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { option ->
+                    val on = option.value == chosen
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).selectable(on, role = Role.RadioButton) { onChoose(option.value) }.padding(bottom = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().border(if (on) 2.dp else 1.dp, if (on) look.accent else Color.Transparent, RoundedCornerShape(16.dp)).padding(4.dp)
+                                .clip(RoundedCornerShape(12.dp)).border(1.dp, look.rule, RoundedCornerShape(12.dp)).clearAndSetSemantics {},
+                        ) { option.preview() }
+                        Text(option.name, style = if (on) Type.label else Type.small, textAlign = TextAlign.Center)
+                    }
+                }
+                repeat(across - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+    }
+    options.firstOrNull { it.value == chosen }?.let {
+        Text(it.why, Modifier.padding(top = 8.dp, bottom = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Type.small, color = look.dim)
+    }
+}
+
+/** Choices one under the other, each explained. */
+@Composable
+fun <T> ExplainedChoices(options: List<Option<T>>, chosen: T, onChoose: (T) -> Unit) = Column(Modifier.selectableGroup()) {
+    val look = LocalLook.current
+    options.forEach { option ->
+        val on = option.value == chosen
+        Row(
+            Modifier.fillMaxWidth().selectable(on, role = Role.RadioButton) { onChoose(option.value) }.padding(vertical = 11.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.padding(top = 1.dp).size(22.dp).border(if (on) 7.dp else 1.5.dp, if (on) look.accent else look.dim, CircleShape))
+            Column(Modifier.weight(1f)) {
+                Text(option.name, style = if (on) Type.strong else Type.body)
+                Text(option.why, style = Type.small, color = look.dim)
+            }
+        }
+    }
+}
+
+/** What something does or holds, then what it does not. */
+@Composable
+fun Facts(yes: List<String>, no: List<String> = emptyList()) = Column(Modifier.padding(top = 2.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    val dim = LocalLook.current.dim
+    (yes.map { it to true } + no.map { it to false }).forEach { (text, on) ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Glyph(if (on) R.drawable.g_check else R.drawable.g_x, null, size = 20.dp, tint = if (on) Color.White else dim)
+            Text(text, Modifier.weight(1f), style = Type.small, color = if (on) Color.White else dim)
+        }
+    }
+}
+
+/** A sentence that explains what is around it. */
+@Composable
+fun Hint(text: String) = Text(text, Modifier.padding(vertical = 8.dp), style = Type.small, color = LocalLook.current.dim)
+
+/** Stands for the wallpaper in a preview: apps may not read the real one, only its main colour. */
+fun DrawScope.waves(wallpaper: Int?) {
+    val w = size.width
+    val h = size.height
+    val (hue, strength) = wallpaper?.let(Look::tint) ?: (219f to 1f)
+    fun tone(turn: Float, saturation: Float, lightness: Float) = Color.hsl((hue + turn).mod(360f), saturation * strength, lightness)
+    fun wave(color: Color, a: Float, b: Float, c: Float, d: Float, e: Float, f: Float, middle: Float) = drawPath(
+        Path().apply {
+            moveTo(0f, h * a)
+            cubicTo(w * .18f, h * b, w * .35f, h * c, w * middle, h * d)
+            cubicTo(w * (2 * middle - .35f), h * (2 * d - c), w * .85f, h * e, w, h * f)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        },
+        color,
+    )
+    drawRect(tone(0f, .45f, .24f))
+    wave(tone(17f, .39f, .47f), .40f, .28f, .46f, .38f, .23f, .31f, .52f)
+    wave(tone(-32f, .55f, .37f), .56f, .44f, .64f, .54f, .44f, .51f, .56f)
+    wave(tone(-23f, .51f, .18f), .72f, .61f, .80f, .70f, .61f, .68f, .59f)
 }

@@ -50,7 +50,13 @@ class Shell(private val scope: CoroutineScope, private val readingTime: (millis:
     var homePages by mutableIntStateOf(1)
     var hasNews by mutableStateOf(true)
     var settings by mutableStateOf(false)
-    var atUpdates by mutableStateOf(false)
+    /** The page of the settings that is open; null for the list. */
+    var topic by mutableStateOf<Topic?>(null)
+        private set
+    /** The part of [topic] to show first. */
+    var goal by mutableStateOf<Part?>(null)
+    /** Looking for a setting, over the list or a page. */
+    var searching by mutableStateOf(false)
     var editing by mutableStateOf(false)
     val sheets = mutableStateListOf<Sheet>()
     var radial by mutableStateOf<Radial?>(null)
@@ -151,18 +157,34 @@ class Shell(private val scope: CoroutineScope, private val readingTime: (millis:
         go(1)
     }
 
-    /** The settings, at the updates. */
+    /** The settings, at their list or straight at a page. */
+    fun openSettings(at: Topic? = null) {
+        sheets.clear()
+        show(at)
+        settings = true
+    }
+
+    /** Another page of the settings, at one of its parts if [part] is given. */
+    fun show(at: Topic?, part: Part? = null) {
+        searching = false
+        topic = at
+        goal = part
+    }
+
     fun openUpdates() {
         home()
-        settings = true
-        atUpdates = true
+        openSettings(Topic.UPDATES)
     }
 
     /** The back button. */
     fun back() {
         when {
             sheets.isNotEmpty() -> closeSheet()
-            settings -> settings = false
+            settings -> when {
+                searching -> searching = false
+                topic != null -> show(null)
+                else -> settings = false
+            }
             editing -> editing = false
             drawer.targetValue > 0f -> openDrawer(false)
             else -> go(1)

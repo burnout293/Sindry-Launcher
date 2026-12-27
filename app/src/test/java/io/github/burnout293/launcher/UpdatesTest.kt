@@ -24,6 +24,7 @@ import java.net.URL
 import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -47,10 +48,11 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowJobScheduler
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowPackageInstaller
 
 /** Updates, with a small server on this computer in the place of GitHub. */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = LauncherApp::class, sdk = [33])
+@Config(application = LauncherApp::class, sdk = [33], shadows = [UpdatesTest.Installer::class])
 class UpdatesTest {
     private val app get() = RuntimeEnvironment.getApplication() as LauncherApp
     private val jobs get() = app.getSystemService(JobScheduler::class.java)
@@ -160,7 +162,8 @@ class UpdatesTest {
 
     private fun Updates.install() = apply {
         installNow()
-        wait { state.value.step == UpdateStep.NONE || (state.value.step == UpdateStep.INSTALLING && sessions.any { it.appPackageName == app.packageName }) }
+        // Android's answer goes to the app itself: here, the work is over once the file is given.
+        wait { scope.coroutineContext[Job]!!.children.none() }
     }
 
     @Test
@@ -461,6 +464,12 @@ class UpdatesTest {
         updates.choose(UpdateMode.AUTO)
         updates.useMobile(true)
         assertEquals("0.5.0", updates.look().state.value.found?.version)
+    }
+
+    /** Keeps a session until Android has answered, as a phone does. The usual one forgets it at once. */
+    @Implements(PackageInstaller::class)
+    class Installer : ShadowPackageInstaller() {
+        override fun setSessionSucceeds(sessionId: Int) = Unit
     }
 
     /** Android 14 refuses this way a job that waits for the network, without the right permission. */

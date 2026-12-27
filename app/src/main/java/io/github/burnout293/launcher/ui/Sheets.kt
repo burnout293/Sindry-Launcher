@@ -428,8 +428,7 @@ private fun HomeMenu(runner: Runner) {
                 runner.start(app.wallpaper.chooser())
             }
             PillButton(stringResource(R.string.settings), glyph = R.drawable.g_settings) {
-                shell.sheets.clear()
-                shell.settings = true
+                shell.openSettings()
             }
         }
         Part(stringResource(R.string.layout))
@@ -616,11 +615,12 @@ private fun actionGlyph(action: String): Int = when (action) {
     else -> R.drawable.g_x
 }
 
+class SetupStep(val title: Int, val why: Int, val done: Boolean, val glyph: Int, val act: () -> Unit)
+
 /** What must be allowed or chosen for everything to work, with its present state. */
 @Composable
-fun SetupSteps(activity: MainActivity, runner: Runner) {
+fun setupSteps(activity: MainActivity, runner: Runner): List<SetupStep> {
     val shell = LocalShell.current
-    val config = LocalConfig.current
     val returns by activity.returns.collectAsState()
     var asked by remember { mutableStateOf(0) }
     val contacts = rememberLauncherForActivityResult(RequestPermission()) { asked++ }
@@ -628,18 +628,25 @@ fun SetupSteps(activity: MainActivity, runner: Runner) {
     val badges = remember(returns) { BadgeService.isEnabled(activity) }
     val lock = remember(returns) { LockService.isEnabled(activity) }
     val people = remember(returns, asked) { Contacts.allowed(activity) }
+    return listOfNotNull(
+        SetupStep(R.string.step_home, R.string.step_home_why, home, R.drawable.g_house) { runner.start(Phone.defaultHomeRequest(activity)) },
+        SetupStep(R.string.step_pack, R.string.step_pack_why, LocalConfig.current.iconPack.isNotEmpty(), R.drawable.g_palette) { shell.show(Sheet.Packs) },
+        if (BuildConfig.SERVICES) SetupStep(R.string.step_badges, R.string.step_badges_why, badges, R.drawable.g_bell) { runner.start(Phone.notificationSettings(activity)) } else null,
+        if (LockService.supported) SetupStep(R.string.step_lock, R.string.step_lock_why, lock, R.drawable.g_lock) { runner.start(Phone.accessibilitySettings()) } else null,
+        SetupStep(R.string.step_contacts, R.string.step_contacts_why, people, R.drawable.g_contact) { if (people) runner.start(Phone.ownDetails(activity)) else contacts.launch(Manifest.permission.READ_CONTACTS) },
+    )
+}
 
-    @Composable
-    fun step(title: Int, why: Int, done: Boolean, glyph: Int, action: () -> Unit) =
-        ListLine(stringResource(title), stringResource(why), action, { Tile { Glyph(glyph, null) } }) {
-            if (done) Glyph(R.drawable.g_check, stringResource(R.string.step_done), tint = LocalLook.current.accent) else PillButton(stringResource(R.string.step_do), onClick = action)
+@Composable
+fun SetupSteps(activity: MainActivity, runner: Runner) {
+    val steps = setupSteps(activity, runner)
+    steps.forEach { step ->
+        ListLine(stringResource(step.title), stringResource(step.why), step.act, { Tile { Glyph(step.glyph, null) } }, lines = Int.MAX_VALUE) {
+            if (step.done) Glyph(R.drawable.g_check, stringResource(R.string.step_done), tint = LocalLook.current.accent) else PillButton(stringResource(R.string.step_do), onClick = step.act)
         }
-    step(R.string.step_home, R.string.step_home_why, home, R.drawable.g_house) { runner.start(Phone.defaultHomeRequest(activity)) }
-    step(R.string.step_pack, R.string.step_pack_why, config.iconPack.isNotEmpty(), R.drawable.g_palette) { shell.show(Sheet.Packs) }
-    if (BuildConfig.SERVICES) step(R.string.step_badges, R.string.step_badges_why, badges, R.drawable.g_bell) { runner.start(Phone.notificationSettings(activity)) }
-    if (LockService.supported) step(R.string.step_lock, R.string.step_lock_why, lock, R.drawable.g_lock) { runner.start(Phone.accessibilitySettings()) }
-    step(R.string.step_contacts, R.string.step_contacts_why, people, R.drawable.g_contact) { if (people) runner.start(Phone.ownDetails(activity)) else contacts.launch(Manifest.permission.READ_CONTACTS) }
-    if (android.os.Build.VERSION.SDK_INT >= 33 && BuildConfig.SERVICES && (!badges || !lock)) {
+    }
+    // Android 13 holds back these two for apps that do not come from a store.
+    if (android.os.Build.VERSION.SDK_INT >= 33 && steps.any { !it.done && (it.title == R.string.step_badges || it.title == R.string.step_lock) }) {
         Text(stringResource(R.string.restricted), Modifier.padding(top = 8.dp, bottom = 8.dp), style = Type.small, color = LocalLook.current.dim)
         PillButton(stringResource(R.string.open_own_details), glyph = R.drawable.g_info) { runner.start(Phone.ownDetails(activity)) }
     }

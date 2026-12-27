@@ -126,11 +126,7 @@ fun HomeScreen(runner: Runner) {
         val width = maxWidth.value
         val height = maxHeight.value
         val plan = remember(config.home, config.hidden, config.layout, byKey) {
-            val shown = config.home.copy(
-                items = config.home.items.filter { it.kind != ItemKind.APP || (it.ref in byKey && it.ref !in config.hidden) },
-                dock = config.home.dock.filter { it in byKey && it !in config.hidden },
-            )
-            if (config.layout == HomeLayout.NO_DRAWER) Homes.complete(shown, entries.map { it.key }.filter { it !in config.hidden }) else shown
+            Homes.shown(config.layout, config.home, entries.map { it.key }, config.hidden)
         }
         val placement = remember(config.layout, plan, width, height) { Homes.place(config.layout, plan, width, height) }
         SideEffect {

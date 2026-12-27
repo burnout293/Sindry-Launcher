@@ -16,6 +16,10 @@ val keystoreProperties = Properties().apply {
 fun signing(name: String, env: String): String? =
     keystoreProperties.getProperty(name) ?: System.getenv(env)?.takeIf { it.isNotBlank() }
 
+// What is new, for the settings: the same text as on GitHub. Asked for through the provider, so that a change is seen.
+fun news(version: String): String = providers.fileContents(rootProject.layout.projectDirectory.file("nouveautes/$version.md")).asText.orNull.orEmpty()
+    .lines().filter { it.startsWith("- ") }.joinToString("\\n") { it.drop(2).trim().replace("\\", "\\\\").replace("\"", "\\\"") }
+
 android {
     namespace = "io.github.burnout293.launcher"
     compileSdk {
@@ -29,6 +33,7 @@ android {
         versionCode = 6
         versionName = "0.3.0"
         buildConfigField("boolean", "SERVICES", "true")
+        buildConfigField("String", "NEWS", "\"${news(versionName!!)}\"")
     }
 
     signingConfigs {
@@ -99,4 +104,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test)
 }
