@@ -22,11 +22,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -48,6 +55,8 @@ import io.github.burnout293.launcher.data.SearchOptions
 import io.github.burnout293.launcher.data.Uncovered
 import io.github.burnout293.launcher.icons.IconPacks
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -89,6 +98,14 @@ fun SettingsPage(activity: MainActivity, runner: Runner) {
     val packName by produceState("", config.iconPack) {
         value = withContext(Dispatchers.IO) { IconPacks.installed(context).firstOrNull { it.pkg == config.iconPack }?.label.orEmpty() }
     }
+    val scroll = rememberScrollState()
+    var updatesTop by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(shell.atUpdates) {
+        if (!shell.atUpdates) return@LaunchedEffect
+        // On a slow start, the page is not laid out yet.
+        scroll.scrollTo(snapshotFlow { updatesTop }.filterNotNull().first())
+        shell.atUpdates = false
+    }
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Column(Modifier.fillMaxSize().background(look.sheet).statusBarsPadding()) {
@@ -96,7 +113,7 @@ fun SettingsPage(activity: MainActivity, runner: Runner) {
             GlyphButton(R.drawable.g_arrow_left, stringResource(R.string.back)) { shell.settings = false }
             Text(stringResource(R.string.settings), Modifier.padding(start = 4.dp).semantics { heading() }, style = Type.title)
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = bottom + 32.dp)) {
+        Column(Modifier.verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, bottom = bottom + 32.dp)) {
             Section(R.string.setup, null) { SetupSteps(activity, runner) }
 
             Section(R.string.layout, R.string.layout_why) { LayoutChoices() }
@@ -156,7 +173,7 @@ fun SettingsPage(activity: MainActivity, runner: Runner) {
                 }
             }
 
-            UpdatesSection(activity, runner)
+            UpdatesSection(activity, runner, Modifier.onPlaced { updatesTop = it.positionInParent().y.toInt() })
 
             Section(R.string.about, null) {
                 Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), style = Type.body)

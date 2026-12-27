@@ -56,6 +56,7 @@ rangent les icônes toutes seules, dans l'ordre que tu leur donnes.
 | Accès aux notifications | compter les notifications. Leur contenu n'est ni lu ni gardé | non |
 | Contacts, téléphone | la recherche, et l'appel direct si tu l'actives | non |
 | Internet | actualités, suggestions de recherche et nouvelles versions. Rien d'autre | |
+| État du réseau | attendre le Wi-Fi pour chercher une nouvelle version. Accordée d'office | |
 | Installer des applis | installer les nouvelles versions de Sindry Launcher, et rien d'autre. Demandé quand tu choisis *Automatique* ou touches *Installer* | non |
 | Notifications | annoncer une nouvelle version, et rien d'autre. Demandé quand tu choisis un comportement | non |
 

@@ -42,7 +42,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowJobScheduler
 import org.robolectric.shadows.ShadowLooper
 
 /** Updates, with a small server on this computer in the place of GitHub. */
@@ -55,6 +58,7 @@ class UpdatesTest {
     private val sessions get() = app.packageManager.packageInstaller.allSessions
     private val file get() = File(app.noBackupFilesDir, "update/new.apk")
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    private var declared = emptyList<String>()
     private val asked = mutableListOf<String>()
     private val agents = mutableSetOf<String>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -101,6 +105,8 @@ class UpdatesTest {
             exchange.close()
         }
         server.start()
+        // Before the page of this app gives way to a pretend one.
+        declared = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().map { it.removePrefix("android.permission.") }
         shadowOf(app.packageManager).installPackage(info(4, "aa"))
         shadowOf(app.packageManager).setCanRequestPackageInstalls(true)
         archive()
@@ -445,10 +451,31 @@ class UpdatesTest {
         assertNotNull(jobs.getPendingJob(Updates.CHECK))
     }
 
+    /** With this Android, the application of the test itself started before the first line. */
+    @Test
+    @Config(shadows = [StrictJobs::class])
+    fun aRefusedJobDoesNotStopTheApp() {
+        assertNull(jobs.getPendingJob(Updates.CHECK))
+        val updates = updates()
+        updates.start()
+        updates.choose(UpdateMode.AUTO)
+        updates.useMobile(true)
+        assertEquals("0.5.0", updates.look().state.value.found?.version)
+    }
+
+    /** Android 14 refuses this way a job that waits for the network, without the right permission. */
+    @Implements(className = "android.app.JobSchedulerImpl", isInAndroidSdk = false)
+    class StrictJobs : ShadowJobScheduler.ShadowJobSchedulerImpl() {
+        @Implementation
+        override fun schedule(job: JobInfo): Int = throw SecurityException("a rule of a newer Android")
+    }
+
     @Test
     fun onlyTheNeededPermissions() {
-        val all = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toList()
-        listOf("RECEIVE_BOOT_COMPLETED", "RECEIVE_SMS", "READ_SMS", "BIND_ACCESSIBILITY_SERVICE", "BIND_NOTIFICATION_LISTENER_SERVICE").forEach { assertFalse(it, "android.permission.$it" in all) }
+        // Android 14 refuses the daily job without ACCESS_NETWORK_STATE.
+        val needed = listOf("INTERNET", "ACCESS_NETWORK_STATE", "REQUEST_INSTALL_PACKAGES", "UPDATE_PACKAGES_WITHOUT_USER_ACTION", "POST_NOTIFICATIONS")
+        assertEquals(needed, needed.filter { it in declared })
+        listOf("RECEIVE_BOOT_COMPLETED", "RECEIVE_SMS", "READ_SMS").forEach { assertFalse(it, it in declared) }
     }
 
     private companion object {

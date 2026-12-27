@@ -4,6 +4,8 @@
 
     <!-- News, search suggestions, and new versions of this app. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 14 wants it for a job that waits for the network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The articles chosen by Sindry News, which only apps signed with the same key can read. -->
     <uses-permission android:name="io.github.burnout293.news.READ" />
     <!-- Search; both are asked for only when used. -->

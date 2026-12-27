@@ -8,8 +8,6 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -31,13 +28,11 @@ import io.github.burnout293.launcher.R
 import io.github.burnout293.launcher.Runner
 import io.github.burnout293.launcher.update.UpdateMode
 import io.github.burnout293.launcher.update.UpdateStep
-import kotlinx.coroutines.android.awaitFrame
 
 /** What to do of a new version, and the one that waits. */
 @Composable
-fun UpdatesSection(activity: MainActivity, runner: Runner) {
+fun UpdatesSection(activity: MainActivity, runner: Runner, modifier: Modifier = Modifier) {
     val updates = LocalApp.current.updates
-    val shell = LocalShell.current
     val dim = LocalLook.current.dim
     val now by updates.state.collectAsState()
     val returns by activity.returns.collectAsState()
@@ -53,16 +48,8 @@ fun UpdatesSection(activity: MainActivity, runner: Runner) {
             updates.installNow()
         }
     }
-    val place = remember { BringIntoViewRequester() }
-    LaunchedEffect(shell.atUpdates) {
-        if (!shell.atUpdates) return@LaunchedEffect
-        awaitFrame()
-        // Taller than the screen: its top goes as high as it can, clear of Android's bar at the bottom.
-        place.bringIntoView(Rect(0f, 0f, 1f, 100_000f))
-        shell.atUpdates = false
-    }
 
-    Section(R.string.updates, R.string.updates_why, Modifier.bringIntoViewRequester(place)) {
+    Section(R.string.updates, R.string.updates_why, modifier) {
         Choices(UpdateMode.entries.map { it to it.label }, now.mode) { mode ->
             updates.choose(mode)
             if (mode != UpdateMode.OFF && !canNotify && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)

@@ -129,11 +129,17 @@ class Updates(
         _state.update { it.copy(unsaid = null) }
     }
 
-    private fun plan() {
+    /** Android has its own rules for jobs, which change with its versions: breaking one must never keep the app from starting. */
+    private fun plan() = try {
         val now = state.value
         if (now.mode != UpdateMode.AUTO) jobs.cancel(INSTALL)
-        if (now.mode == UpdateMode.OFF) return jobs.cancel(CHECK)
-        val network = if (now.mode == UpdateMode.AUTO && !now.mobile) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY
+        if (now.mode == UpdateMode.OFF) jobs.cancel(CHECK) else planCheck(if (now.mode == UpdateMode.AUTO && !now.mobile) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
+    } catch (e: RuntimeException) {
+        Log.e(TAG, "No daily check", e)
+        Unit
+    }
+
+    private fun planCheck(network: Int) {
         // Planning the same job again would start its day afresh each time the app opens.
         @Suppress("DEPRECATION")
         if (jobs.getPendingJob(CHECK)?.networkType == network) return
