@@ -45,6 +45,10 @@ class MainActivity : ComponentActivity() {
         afterUnlock = null
     }
     private var pendingWidget = 0
+        set(value) {
+            field = value
+            app.addingWidget = value != 0
+        }
     private val widgetAllower = registerForActivityResult(StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK) configureWidget() else dropWidget()
     }
@@ -80,6 +84,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         app.visible = true
         returns.value++
+        app.askLook()
         // The window has no token before it is attached.
         window.decorView.post { app.wallpaper.greet(window.decorView.windowToken) }
     }

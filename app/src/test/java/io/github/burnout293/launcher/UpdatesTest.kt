@@ -81,6 +81,7 @@ class UpdatesTest {
     private var visible = false
     private var lit = false
     private var edition = Edition.COMPLETE
+    private var relayed = false
 
     @Before
     fun prepare() {
@@ -135,6 +136,7 @@ class UpdatesTest {
         UpdateSetup(
             "Sindry Launcher", version, "burnout293/Sindry-Launcher", edition::file, R.drawable.g_download, edition::versionName, { visible }, { lit },
             { PendingIntent.getActivity(app, 0, Intent(app, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE) },
+            relays = { relayed }, relayed = { false },
         ),
     ) { URL("http://127.0.0.1:${server.address.port}/" + it.removePrefix("https://")).openConnection() as HttpURLConnection }
 
@@ -155,15 +157,17 @@ class UpdatesTest {
         return this
     }
 
+    private fun over() = wait { scope.coroutineContext[Job]!!.children.none() }
+
     private fun Updates.look() = apply {
         checkNow()
-        wait { state.value.step == UpdateStep.NONE }
+        over()
     }
 
     private fun Updates.install() = apply {
         installNow()
         // Android's answer goes to the app itself: here, the work is over once the file is given.
-        wait { scope.coroutineContext[Job]!!.children.none() }
+        over()
     }
 
     @Test
@@ -305,6 +309,29 @@ class UpdatesTest {
         tag = "v0.6.0"
         updates.day()
         assertEquals("Sindry Launcher 0.6.0 est disponible", notices.single().extras.getString("android.title"))
+    }
+
+    @Test
+    fun nothingWhileAnotherAppTakesCare() {
+        val updates = updates()
+        updates.choose(UpdateMode.TELL)
+        updates.day()
+        assertEquals(1, notices.size)
+        asked.clear()
+        relayed = true
+        updates.start()
+        over()
+        assertTrue(updates.state.value.relayed)
+        assertTrue("what was said is taken back", notices.isEmpty())
+        updates.choose(UpdateMode.AUTO)
+        updates.day().look().install()
+        assertTrue(asked.isEmpty() && sessions.isEmpty() && notices.isEmpty() && !file.exists())
+        // The other app left: everything goes on as chosen.
+        relayed = false
+        assertNotNull(jobs.getPendingJob(Updates.CHECK))
+        assertEquals(UpdateMode.AUTO, updates.day().state.value.mode)
+        assertFalse(updates.state.value.relayed)
+        assertEquals(1, sessions.size)
     }
 
     @Test

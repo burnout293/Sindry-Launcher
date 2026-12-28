@@ -78,16 +78,18 @@ fun Root(activity: MainActivity, app: LauncherApp) {
     val scope = rememberCoroutineScope()
     val shell = remember { Shell(scope) { millis, buttons -> Phone.readingTime(activity, millis, buttons) }.also { activity.shell = it } }
     val runner = remember { Runner(activity, app, shell) }
-    val look = remember(config.style, accent, canBlur) { Look.of(config.style, accent, canBlur) }
+    val shared by app.shared.collectAsState()
+    val style = shared?.style ?: config.style
+    val look = remember(style, shared, accent, canBlur) { Look.of(style, shared?.color ?: accent, canBlur) }
 
     LaunchedEffect(config.immersive) { activity.immersive(config.immersive) }
     LaunchedEffect(config.news) {
         shell.hasNews = config.news
         if (!config.news && shell.x.value < 1f) shell.go(1)
     }
-    LaunchedEffect(config.style, canBlur) {
+    LaunchedEffect(style, canBlur) {
         // Opaque pages hide the wallpaper: no need to blur it.
-        if (config.style != LookStyle.GLASS || !canBlur) activity.blur(0f) else snapshotFlow { if (shell.settings) 0f else shell.away }.collect(activity::blur)
+        if (style != LookStyle.GLASS || !canBlur) activity.blur(0f) else snapshotFlow { if (shell.settings) 0f else shell.away }.collect(activity::blur)
     }
     LaunchedEffect(Unit) { if (!app.store.config.value.welcomed) shell.show(Sheet.Welcome) }
     LaunchedEffect(Unit) {

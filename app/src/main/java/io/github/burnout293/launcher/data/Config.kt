@@ -1,5 +1,7 @@
 package io.github.burnout293.launcher.data
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 enum class HomeLayout { FRAME, ARC, FLOWER, GRID, MINIMAL, NO_DRAWER }
@@ -63,6 +65,7 @@ data class SearchOptions(
     val directCall: Boolean = false,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Config(
     val layout: HomeLayout = HomeLayout.FRAME,
@@ -89,7 +92,8 @@ data class Config(
     /** Category, or "" for all the apps, to the order the user gave: app keys and folder keys. */
     val drawerOrder: Map<String, List<String>> = emptyMap(),
     val folders: List<AppFolder> = emptyList(),
-    val homes: Map<HomeLayout, HomePlan> = emptyMap(),
+    /** Always written: this is how a backup is recognised. */
+    @EncodeDefault val homes: Map<HomeLayout, HomePlan> = emptyMap(),
     val search: SearchOptions = SearchOptions(),
     val welcomed: Boolean = false,
 ) {

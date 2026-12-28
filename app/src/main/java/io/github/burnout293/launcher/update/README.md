@@ -15,5 +15,8 @@ Ce dossier ne connaît pas l'appli où il se trouve. Pour le reprendre ailleurs 
    Avant `installNow`, et quand *Automatique* est choisi, vérifier `updates.allowed`.
 5. Quand Android bloque les notifications de l'appli, l'annonce arrive dans `updates.state.unsaid` :
    l'afficher, puis appeler `updates.heard()`.
+6. Si une autre appli peut s'occuper des mises à jour, donner `relays` et `relayed` à `UpdateSetup` : tant que la réponse
+   est vraie, rien n'est cherché, annoncé ni installé. `updates.state.relayed` le dit aux réglages, qui appellent
+   `updates.askRelay()` en s'ouvrant.
 
 Il lui faut AndroidX Core et les coroutines de Kotlin, rien d'autre.

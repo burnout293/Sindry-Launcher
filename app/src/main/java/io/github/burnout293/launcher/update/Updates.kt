@@ -47,6 +47,8 @@ data class UpdateState(
     val message: String? = null,
     /** News that Android would not let through as a notification: for the app to say, then [Updates.heard]. */
     val unsaid: String? = null,
+    /** Another app takes care of all this. */
+    val relayed: Boolean = false,
 )
 
 /** What changes from one app to the next. Nothing else in this folder knows which app it is in. */
@@ -68,6 +70,10 @@ class UpdateSetup(
     val wait: () -> Boolean,
     /** Opens the settings of the updates. */
     val page: () -> PendingIntent,
+    /** Asks whether another app takes care of the updates of this one. May wait: never called on the main thread. */
+    val relays: () -> Boolean = { false },
+    /** The last answer to [relays], at once. */
+    val relayed: () -> Boolean = { false },
 )
 
 /** The application of [UpdateWork] and [UpdateReceiver]. */
@@ -92,7 +98,7 @@ class Updates(
         UpdateState(
             UpdateMode.entries.find { it.name == notes.getString("mode", null) } ?: UpdateMode.TELL, notes.getBoolean("mobile", false),
             notes.getString("found", null)?.let(Release::fromJson)?.takeIf { Release.newer(it.version, setup.version) },
-            unsaid = notes.getString("unsaid", null),
+            unsaid = notes.getString("unsaid", null).takeUnless { setup.relayed() }, relayed = setup.relayed(),
         ),
     )
     val state: StateFlow<UpdateState> = _state.asStateFlow()
@@ -105,6 +111,23 @@ class Updates(
         // The version that was waiting is the one running now.
         if (state.value.found == null) forget()
         plan()
+        askRelay()
+    }
+
+    /** To call also when the settings of the updates open. */
+    fun askRelay() {
+        scope.launch { relayed() }
+    }
+
+    /** While another app does the work, this one looks for nothing, says nothing and installs nothing. Its settings and its daily job stay for later. */
+    private suspend fun relayed(): Boolean {
+        val on = withContext(Dispatchers.IO) { setup.relays() }
+        _state.update { it.copy(relayed = on) }
+        if (on) {
+            notices.cancel(NOTICE)
+            heard()
+        }
+        return on
     }
 
     fun choose(mode: UpdateMode) {
@@ -152,7 +175,7 @@ class Updates(
     /** What a job does, once a day or while a version waits for its moment. */
     internal suspend fun work(id: Int) {
         val mode = state.value.mode
-        if (mode == UpdateMode.OFF) return
+        if (mode == UpdateMode.OFF || relayed()) return
         if (id == CHECK) check()
         val found = state.value.found ?: return
         // Without the agreement of the user, Android would only ask for it, at any moment.
@@ -163,11 +186,11 @@ class Updates(
 
     /** Asked for by the user. */
     fun checkNow() {
-        scope.launch { check() }
+        scope.launch { if (!relayed()) check() }
     }
 
     fun installNow() {
-        scope.launch { install(alone = false) }
+        scope.launch { if (!relayed()) install(alone = false) }
     }
 
     private suspend fun check() = lock.withLock {

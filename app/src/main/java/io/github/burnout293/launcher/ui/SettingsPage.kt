@@ -86,6 +86,7 @@ import io.github.burnout293.launcher.data.LookStyle
 import io.github.burnout293.launcher.data.SearchOptions
 import io.github.burnout293.launcher.data.Uncovered
 import io.github.burnout293.launcher.icons.IconPacks
+import io.github.burnout293.launcher.link.Hub
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -140,6 +141,10 @@ fun SettingsPage(activity: MainActivity, runner: Runner) {
     val shell = LocalShell.current
     // Kept while a page is open: back returns to the same spot of the list.
     val list = rememberScrollState()
+    // The user may come back from Core.
+    val returns by activity.returns.collectAsState()
+    val updates = LocalApp.current.updates
+    LaunchedEffect(returns) { updates.askRelay() }
     Box(Modifier.fillMaxSize().background(LocalLook.current.sheet).statusBarsPadding()) {
         AnimatedContent(
             Place(shell.topic, shell.searching),
@@ -200,14 +205,23 @@ private fun state(topic: Topic, activity: MainActivity, runner: Runner): String 
         Topic.APPS -> pluralStringResource(R.plurals.count_categories, config.categories.size, config.categories.size) + ", " + pluralStringResource(R.plurals.count_hidden, config.hidden.size, config.hidden.size)
         Topic.SEARCH -> config.search.run { listOf(contacts, apps, calculator, system, web) }.let { all -> pluralStringResource(R.plurals.count_sources, all.count { it }, all.count { it }, all.size) }
         Topic.NEWS -> stringResource(if (config.news) R.string.state_news else R.string.state_no_news)
-        Topic.LOOK -> stringResource(config.style.title)
+        Topic.LOOK -> if (byCore().look) stringResource(R.string.state_core) else stringResource(config.style.title)
         Topic.UPDATES -> {
             val updates by LocalApp.current.updates.state.collectAsState()
-            updates.found?.let { stringResource(R.string.state_update, it.version) } ?: stringResource(R.string.state_updates, updates.mode.label, BuildConfig.VERSION_NAME)
+            if (updates.relayed) stringResource(R.string.state_updates_core, BuildConfig.VERSION_NAME)
+            else updates.found?.let { stringResource(R.string.state_update, it.version) } ?: stringResource(R.string.state_updates, updates.mode.label, BuildConfig.VERSION_NAME)
         }
         Topic.BACKUP -> stringResource(R.string.state_backup)
         Topic.ABOUT -> stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME
     }
+}
+
+@Composable
+private fun byCore(): ByCore {
+    val app = LocalApp.current
+    val updates by app.updates.state.collectAsState()
+    val shared by app.shared.collectAsState()
+    return ByCore(updates.relayed, shared != null)
 }
 
 @Composable
@@ -236,7 +250,8 @@ private fun SettingsSearch() {
         }
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = bottom + 24.dp)) {
-            val found = remember(query, config, resources) { findSettings(query, resources, config) }
+            val core = byCore()
+            val found = remember(query, config, resources, core) { findSettings(query, resources, config, core) }
             if (query.isBlank()) Topic.entries.forEachIndexed { i, topic ->
                 if (i > 0) HorizontalDivider(color = look.rule)
                 TopicLine(topic.glyph, stringResource(topic.title), stringResource(R.string.whole_page)) { shell.show(topic) }
@@ -272,7 +287,7 @@ private fun TopicPage(topic: Topic, activity: MainActivity, runner: Runner) {
         shine.animateTo(0f, tween(700, delayMillis = 900))
     }
     Page(topic.title, scroll, onBack = { shell.show(null) }, onSearch = { shell.searching = true }) {
-        topic.parts(LocalConfig.current).forEachIndexed { i, part ->
+        topic.parts(LocalConfig.current, byCore()).forEachIndexed { i, part ->
             val here = part == shining
             Section(
                 part.title.takeIf { it != topic.title }, part.why, first = i == 0,
@@ -391,8 +406,17 @@ private fun PartContent(part: Part, activity: MainActivity, runner: Runner) {
             val wallpaper by app.wallpaper.accent.collectAsState()
             val blurred by activity.canBlur.collectAsState()
             PreviewChoices(LookStyle.entries.map { Option(it, stringResource(it.title), stringResource(it.why)) { LookPreview(Look.of(it, wallpaper, blurred)) } }, config.style) { v -> edit { it.copy(style = v) } }
-            SwitchLine(stringResource(R.string.immersive), config.immersive) { v -> edit { it.copy(immersive = v) } }
-            Hint(stringResource(R.string.immersive_why))
+            Immersive()
+        }
+
+        Part.LOOK_CORE -> {
+            OpenCore(runner)
+            Immersive()
+        }
+
+        Part.UPDATE_CORE -> {
+            OpenCore(runner)
+            Text(stringResource(R.string.updates_current, BuildConfig.VERSION_NAME), Modifier.padding(top = 10.dp), style = Type.body)
         }
 
         Part.UPDATE_MODE -> UpdateModeChoice(activity, runner)
@@ -424,6 +448,19 @@ private const val GITHUB = "https://github.com/burnout293/sindry-launcher"
 
 private fun pick(title: String, gesture: HomeGesture, config: Config, edit: ((Config) -> Config) -> Unit) =
     Sheet.PickAction(title, config.gesture(gesture)) { action -> edit { it.copy(gestures = it.gestures + (gesture to action)) } }
+
+@Composable
+private fun Immersive() {
+    val store = LocalApp.current.store
+    SwitchLine(stringResource(R.string.immersive), LocalConfig.current.immersive) { v -> store.edit { it.copy(immersive = v) } }
+    Hint(stringResource(R.string.immersive_why))
+}
+
+@Composable
+private fun OpenCore(runner: Runner) {
+    val packages = LocalContext.current.packageManager
+    PillButton(stringResource(R.string.open_core), Modifier.padding(bottom = 6.dp), R.drawable.g_external_link) { packages.getLaunchIntentForPackage(Hub.CORE)?.let(runner::start) }
+}
 
 @Composable
 private fun Beside(name: Int, modifier: Modifier, preview: @Composable () -> Unit) = Column(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {

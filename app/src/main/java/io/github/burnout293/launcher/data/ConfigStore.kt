@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 val ConfigJson = Json {
     ignoreUnknownKeys = true
@@ -38,9 +39,9 @@ class ConfigStore(context: Context, scope: CoroutineScope) {
 
     init {
         scope.launch(Dispatchers.IO) {
-            _config.drop(1).collectLatest { latest ->
+            _config.drop(1).collectLatest {
                 delay(250)
-                withContext(NonCancellable) { save(latest) }
+                withContext(NonCancellable) { save() }
             }
         }
         scope.launch(Dispatchers.IO) {
@@ -64,12 +65,12 @@ class ConfigStore(context: Context, scope: CoroutineScope) {
     /** False when [text] is not a backup of this launcher; nothing changes then. */
     fun restore(text: String): Boolean {
         val config = try {
+            // Any JSON object would pass: a backup of the launcher always has its homes.
+            if ((ConfigJson.parseToJsonElement(text) as? JsonObject)?.get("homes") == null) return false
             ConfigJson.decodeFromString(Config.serializer(), text)
         } catch (_: IllegalArgumentException) {
             return false
         }
-        // Any JSON object would pass: a real backup always has the categories it was saved with.
-        if ("\"homes\"" !in text) return false
         _config.value = config.portable().copy(welcomed = true)
         return true
     }
@@ -83,10 +84,12 @@ class ConfigStore(context: Context, scope: CoroutineScope) {
         Config()
     }
 
-    private fun save(config: Config) {
+    /** Writes at once what is there now. Edits are written by themselves, a moment later. */
+    @Synchronized
+    fun save() {
         val stream = file.startWrite()
         try {
-            stream.write(ConfigJson.encodeToString(Config.serializer(), config).encodeToByteArray())
+            stream.write(ConfigJson.encodeToString(Config.serializer(), _config.value).encodeToByteArray())
             file.finishWrite(stream)
         } catch (e: IOException) {
             Log.e(TAG, "Configuration not saved", e)

@@ -23,6 +23,7 @@ import io.github.burnout293.launcher.data.HomeLayout
 import io.github.burnout293.launcher.data.IconShape
 import io.github.burnout293.launcher.data.LookStyle
 import io.github.burnout293.launcher.data.Uncovered
+import io.github.burnout293.launcher.ui.ByCore
 import io.github.burnout293.launcher.ui.Part
 import io.github.burnout293.launcher.ui.Topic
 import io.github.burnout293.launcher.ui.findSettings
@@ -208,5 +209,8 @@ class SettingsTest {
     }
 
     @Test
-    fun eachPartIsOnOnePage() = assertEquals(Part.entries.toSet(), Topic.entries.flatMap { it.parts(Config()) }.also { assertEquals(it.size, it.toSet().size) }.toSet())
+    fun eachPartIsOnOnePage() = assertEquals(Part.entries.toSet(), (Topic.entries.flatMap { it.parts(Config()) }.also { assertEquals(it.size, it.toSet().size) } + Topic.entries.flatMap { it.parts(Config(), ByCore(updates = true, look = true)) }).toSet())
+
+    @Test
+    fun withoutCoreNothingSpeaksOfIt() = assertTrue(find("Core").all { it.part == Part.UPDATE_NEWS })
 }

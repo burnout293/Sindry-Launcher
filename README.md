@@ -107,6 +107,7 @@ majeure précédente. Une version déjà publiée n'est jamais remplacée.
 | `search/`, `news/` | recherche, fil d'actualités |
 | `system/` | verrouillage, pastilles, lien avec le fond d'écran |
 | `update/` | nouvelles versions depuis GitHub, sans lien avec le reste ([reprise dans une autre appli](app/src/main/java/io/github/burnout293/launcher/update/README.md)) |
+| `link/`, `CoreLink.kt` | lien avec Sindry Core, facultatif ([contrat repris de Core](app/src/main/java/io/github/burnout293/launcher/link/README.md)) |
 | `ui/` | navigation entre les pages (`Shell.kt`), écrans et panneaux |
 | `data/` | toute la configuration, dans un seul fichier JSON |
 

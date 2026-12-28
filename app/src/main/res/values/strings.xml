@@ -229,6 +229,11 @@
     <string name="keyboard">Clavier</string>
     <string name="news_swipe">Depuis l’accueil, glisse vers la droite pour l’ouvrir.</string>
     <string name="news_no_swipe">La page est masquée : l’accueil ne glisse plus de ce côté.</string>
+    <string name="open_core">Ouvrir Sindry Core</string>
+    <string name="state_core">Suit Sindry Core</string>
+    <string name="state_updates_core">Par Sindry Core, version %1$s</string>
+    <string name="updates_core">Sindry Core s’occupe des mises à jour. Ton réglage du launcher est gardé et reprend si tu désinstalles Core.</string>
+    <string name="look_core">L’apparence vient de Sindry Core. Ton choix du launcher est gardé et revient si tu désactives « Même apparence pour toutes les applis » dans Core.</string>
     <string name="updates_mode">Comportement</string>
     <string name="updates_new">Nouvelle version</string>
     <string name="updates_current">Tu as la version %1$s.</string>

@@ -25,6 +25,11 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!-- Asked for updates and look, when it is there. -->
+    <queries>
+        <package android:name="io.github.burnout293.core" />
+    </queries>
+
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />
@@ -63,6 +68,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Open to all, but only apps signed with the same key get an answer. -->
+        <provider
+            android:name=".CoreLink"
+            android:authorities="${applicationId}.core"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
 
         <service
             android:name=".update.UpdateWork"

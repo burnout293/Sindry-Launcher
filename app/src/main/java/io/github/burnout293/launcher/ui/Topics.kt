@@ -16,14 +16,17 @@ enum class Topic(val title: Int, val glyph: Int, val common: Boolean, private va
     APPS(R.string.apps, R.drawable.g_layout_grid, false, Part.CATEGORIES, Part.HIDDEN),
     SEARCH(R.string.search, R.drawable.g_search, false, Part.SOURCES, Part.WEB, Part.KEYBOARD),
     NEWS(R.string.news, R.drawable.g_newspaper, false, Part.NEWS),
-    LOOK(R.string.look, R.drawable.g_palette, true, Part.LOOK),
-    UPDATES(R.string.updates, R.drawable.g_refresh_cw, true, Part.UPDATE_MODE, Part.UPDATE_FOUND, Part.UPDATE_NEWS),
+    LOOK(R.string.look, R.drawable.g_palette, true, Part.LOOK, Part.LOOK_CORE),
+    UPDATES(R.string.updates, R.drawable.g_refresh_cw, true, Part.UPDATE_CORE, Part.UPDATE_MODE, Part.UPDATE_FOUND, Part.UPDATE_NEWS),
     BACKUP(R.string.backup, R.drawable.g_upload, true, Part.BACKUP, Part.BACKUP_FILE),
     ABOUT(R.string.about, R.drawable.g_info, true, Part.ABOUT, Part.LICENCES),
     ;
 
-    fun parts(config: Config): List<Part> = all.filter { it.here(config) }
+    fun parts(config: Config, core: ByCore = ByCore()): List<Part> = all.filter { it.here(config, core) }
 }
+
+/** What Sindry Core does in the place of the launcher, when it is there. */
+data class ByCore(val updates: Boolean = false, val look: Boolean = false)
 
 private infix fun Int.why(text: Int?) = this to text
 
@@ -75,6 +78,8 @@ enum class Part(val title: Int, val why: Int?, val settings: List<Pair<Int, Int?
             R.string.immersive why R.string.immersive_why,
         ),
     ),
+    LOOK_CORE(R.string.look, R.string.look_core, listOf(R.string.open_core why null, R.string.immersive why R.string.immersive_why)),
+    UPDATE_CORE(R.string.updates, R.string.updates_core, listOf(R.string.open_core why null)),
     UPDATE_MODE(R.string.updates_mode, R.string.updates_why, listOf(R.string.updates_mobile why R.string.updates_mobile_why)),
     UPDATE_FOUND(R.string.updates_new, null, listOf(R.string.updates_check why null)),
     UPDATE_NEWS(R.string.updates_whats_new, null),
@@ -85,9 +90,13 @@ enum class Part(val title: Int, val why: Int?, val settings: List<Pair<Int, Int?
     ;
 
     /** Badges need a service that the light edition does not have. */
-    fun here(config: Config): Boolean = when (this) {
+    fun here(config: Config, core: ByCore): Boolean = when (this) {
         BADGES -> BuildConfig.SERVICES
         WEB -> config.search.web
+        LOOK -> !core.look
+        LOOK_CORE -> core.look
+        UPDATE_CORE -> core.updates
+        UPDATE_MODE, UPDATE_FOUND -> !core.updates
         UPDATE_NEWS -> BuildConfig.NEWS.isNotEmpty()
         else -> true
     }
@@ -100,7 +109,7 @@ val NOT_BACKED_UP get() = listOf(R.string.backup_no_widgets, R.string.backup_no_
 data class Found(val topic: Topic, val part: Part, val text: String)
 
 /** The settings that contain [query], best first: names of pages, then parts, settings, explanations. */
-fun findSettings(query: String, resources: Resources, config: Config): List<Found> {
+fun findSettings(query: String, resources: Resources, config: Config, core: ByCore = ByCore()): List<Found> {
     val key = tight(query.trim())
     if (key.isEmpty()) return emptyList()
     val absent = buildSet {
@@ -110,7 +119,7 @@ fun findSettings(query: String, resources: Resources, config: Config): List<Foun
     }
     fun text(id: Int) = if (id == R.string.suggestions) resources.getString(id, config.search.engine.label) else resources.getString(id)
     return Topic.entries.flatMap { topic ->
-        topic.parts(config).mapIndexedNotNull { i, part ->
+        topic.parts(config, core).mapIndexedNotNull { i, part ->
             val title = text(part.title)
             val words = buildList {
                 fun add(weight: Int, words: String, shown: String = words) = rank(key, tight(words))?.let { add(weight + it to shown) }
