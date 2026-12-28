@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.PowerManager
+import android.os.SystemClock
 import io.github.burnout293.launcher.apps.AppRepository
 import io.github.burnout293.launcher.data.ConfigStore
 import io.github.burnout293.launcher.home.Widgets
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -29,7 +31,9 @@ class LauncherApp : Application(), UpdateHost {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val store by lazy { ConfigStore(this, scope) }
-    val apps by lazy { AppRepository(this, store, scope) }
+    val apps by lazy {
+        AppRepository(this, store, scope).also { apps -> scope.launch { apps.changed.filter { it == Hub.CORE }.collect { coreChanged() } } }
+    }
     val icons by lazy { IconLoader(this, apps, store, scope) }
     val wallpaper by lazy { WallpaperLink(this, scope) }
     val news by lazy { NewsRepository(this, scope) }
@@ -47,11 +51,34 @@ class LauncherApp : Application(), UpdateHost {
     /** The look that Sindry Core gives to all the apps; null when the launcher keeps its own. */
     val shared: StateFlow<SharedLook?> get() = _shared
     private var asking: Job? = null
+    private var askedAt = 0L
 
     /** Asks Core for the look, without making anyone wait. */
     fun askLook() {
+        askedAt = SystemClock.elapsedRealtime()
         asking?.cancel()
         asking = scope.launch { _shared.value = SharedLook.of(withContext(Dispatchers.IO) { Hub.look(this@LauncherApp) }) }
+    }
+
+    /** For each return to the home: a question may have to start Core, so they stay far apart. */
+    fun askLookAgain() {
+        if (SystemClock.elapsedRealtime() - askedAt > HALF_HOUR) askLook()
+    }
+
+    private var watching = false
+
+    /** Android only lets an app watch a provider that is there. Once in place, it lasts as long as this process. */
+    private fun watchCore() {
+        if (watching || packageManager.resolveContentProvider(Hub.AUTHORITY, 0) == null) return
+        watching = true
+        Hub.watch(this, ::askLook)
+    }
+
+    /** Core was just installed, updated or removed. */
+    private fun coreChanged() {
+        watchCore()
+        askLook()
+        updates.askRelay()
     }
 
     override val updates by lazy {
@@ -72,7 +99,12 @@ class LauncherApp : Application(), UpdateHost {
         Crashes.watch(this, BuildConfig.VERSION_NAME)
         super.onCreate()
         updates.start()
-        Hub.watch(this, ::askLook)
+        watchCore()
+        askLook()
+    }
+
+    private companion object {
+        const val HALF_HOUR = 30 * 60_000L
     }
 }
 

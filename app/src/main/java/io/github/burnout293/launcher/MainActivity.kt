@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         app.visible = true
         returns.value++
-        app.askLook()
+        app.askLookAgain()
         // The window has no token before it is attached.
         window.decorView.post { app.wallpaper.greet(window.decorView.windowToken) }
     }

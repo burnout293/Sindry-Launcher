@@ -3,14 +3,17 @@ package io.github.burnout293.launcher
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.lifecycle.Lifecycle
 import io.github.burnout293.launcher.data.Action
 import io.github.burnout293.launcher.data.Config
 import io.github.burnout293.launcher.data.ConfigStore
@@ -20,6 +23,7 @@ import io.github.burnout293.launcher.link.Hub
 import io.github.burnout293.launcher.ui.Topic
 import io.github.burnout293.launcher.update.UpdateMode
 import java.io.File
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import org.junit.After
@@ -39,6 +43,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowApplicationPackageManager
 import org.robolectric.shadows.ShadowBinder
+import org.robolectric.shadows.ShadowSystemClock
 
 /** Answers as Sindry Core does. */
 class PretendHub : ContentProvider() {
@@ -46,6 +51,7 @@ class PretendHub : ContentProvider() {
         putBoolean("ok", true)
         if (method == "relay") putBoolean("on", relay)
         if (method == "style") {
+            looks++
             putBoolean("on", style != null)
             putString("style", style)
             color?.let { putInt("color", it) }
@@ -61,6 +67,7 @@ class PretendHub : ContentProvider() {
 
     companion object {
         var relay = false
+        @Volatile var looks = 0
         var style: String? = null
         var color: Int? = null
     }
@@ -103,12 +110,19 @@ class CoreTest {
     fun close() = ShadowBinder.reset()
 
     private fun core() {
-        shadowOf(app.packageManager).installPackage(PackageInfo().apply {
+        shadowOf(app.packageManager).installPackage(PackageInfo().apply installed@{
             packageName = Hub.CORE
             applicationInfo = ApplicationInfo().apply {
                 packageName = Hub.CORE
                 enabled = true
             }
+            providers = arrayOf(ProviderInfo().apply {
+                packageName = Hub.CORE
+                name = "HubProvider"
+                authority = Hub.AUTHORITY
+                exported = true
+                applicationInfo = this@installed.applicationInfo
+            })
         })
         Robolectric.buildContentProvider(PretendHub::class.java).create(Hub.AUTHORITY)
     }
@@ -209,6 +223,51 @@ class CoreTest {
         back { !app.updates.state.value.relayed && app.shared.value == null }
         assertFalse(Hub.relays(app))
         assertNull(Hub.look(app))
+    }
+
+    private fun changed() {
+        val apps = app.getSystemService(LauncherApps::class.java)
+        screen.runOnUiThread { shadowOf(apps).notifyPackageAdded(Hub.CORE) }
+    }
+
+    @Test
+    fun aCoreInstalledLaterIsHeard() {
+        val watchers = { shadowOf(app.contentResolver).getContentObservers(Hub.style).size }
+        assertEquals(0, watchers())
+        core()
+        PretendHub.relay = true
+        PretendHub.style = "INK"
+        changed()
+        screen.waitUntil(10_000) { app.updates.state.value.relayed && app.shared.value?.style == LookStyle.INK }
+        changed()
+        screen.waitForIdle()
+        assertEquals("only one", 1, watchers())
+        PretendHub.style = "WALLPAPER"
+        app.contentResolver.notifyChange(Hub.style, null)
+        screen.waitUntil(10_000) { app.shared.value?.style == LookStyle.WALLPAPER }
+        shadowOf(app.packageManager).deletePackage(Hub.CORE)
+        changed()
+        screen.waitUntil(10_000) { !app.updates.state.value.relayed && app.shared.value == null }
+    }
+
+    @Test
+    fun comingHomeSeldomAsks() {
+        core()
+        PretendHub.style = "INK"
+        back { app.shared.value != null }
+        val before = PretendHub.looks
+        fun home() {
+            screen.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+            screen.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        }
+        repeat(3) { home() }
+        Thread.sleep(300)
+        assertEquals(before, PretendHub.looks)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(31))
+        home()
+        screen.waitUntil(10_000) { PretendHub.looks == before + 1 }
+        open(Topic.LOOK)
+        screen.waitUntil(10_000) { PretendHub.looks == before + 2 }
     }
 
     @Test

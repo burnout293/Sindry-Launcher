@@ -143,8 +143,11 @@ fun SettingsPage(activity: MainActivity, runner: Runner) {
     val list = rememberScrollState()
     // The user may come back from Core.
     val returns by activity.returns.collectAsState()
-    val updates = LocalApp.current.updates
-    LaunchedEffect(returns) { updates.askRelay() }
+    val app = LocalApp.current
+    LaunchedEffect(returns) {
+        app.askLook()
+        app.updates.askRelay()
+    }
     Box(Modifier.fillMaxSize().background(LocalLook.current.sheet).statusBarsPadding()) {
         AnimatedContent(
             Place(shell.topic, shell.searching),
