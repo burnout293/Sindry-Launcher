@@ -36,6 +36,8 @@ sealed interface Sheet {
     data object Hidden : Sheet
     data object HomeMenu : Sheet
     data object Packs : Sheet
+    data object HandIcons : Sheet
+    data object NewPack : Sheet
     data class Icon(val app: String) : Sheet
     data object WidgetList : Sheet
     data object Welcome : Sheet

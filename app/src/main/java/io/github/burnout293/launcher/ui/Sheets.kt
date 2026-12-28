@@ -103,6 +103,8 @@ fun SheetContent(sheet: Sheet, activity: MainActivity, runner: Runner) = when (s
     Sheet.Hidden -> HiddenSheet(runner)
     Sheet.HomeMenu -> HomeMenu(runner)
     Sheet.Packs -> PacksSheet()
+    Sheet.HandIcons -> HandIconsSheet()
+    Sheet.NewPack -> NewPackSheet()
     is Sheet.Icon -> IconSheet(sheet.app)
     Sheet.WidgetList -> WidgetListSheet(activity)
     Sheet.Welcome -> WelcomeSheet(activity, runner)
@@ -483,8 +485,10 @@ private fun PacksSheet() {
     val config = LocalConfig.current
     val packs by produceState<List<PackInfo>?>(null) { value = withContext(Dispatchers.IO) { IconPacks.installed(context) } }
     fun choose(pkg: String) {
+        val changes = pkg != config.iconPack
         app.store.edit { it.copy(iconPack = pkg) }
         shell.closeSheet()
+        if (changes && app.apps.apps.value.orEmpty().withOwnIcon(config).isNotEmpty()) shell.show(Sheet.NewPack)
     }
     Scrolling {
         Head(stringResource(R.string.icon_pack), stringResource(R.string.icon_pack_why))

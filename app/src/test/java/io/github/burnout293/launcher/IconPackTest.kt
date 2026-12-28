@@ -172,6 +172,21 @@ class WithPack : Signed() {
     }
 }
 
+/** An app, as Android describes it to a launcher. */
+fun entry(app: android.content.Context, pkg: String): AppEntry {
+    val activity = ActivityInfo().apply {
+        packageName = pkg
+        name = "$pkg.Main"
+        applicationInfo = ApplicationInfo().apply { packageName = pkg }
+    }
+    // What Android gives a launcher for each app; its constructors are not public.
+    val states = Class.forName("android.content.pm.IncrementalStatesInfo")
+    val inner = Class.forName("android.content.pm.LauncherActivityInfoInternal").getDeclaredConstructor(ActivityInfo::class.java, states, UserHandle::class.java)
+        .newInstance(activity, org.robolectric.shadow.api.Shadow.newInstanceOf(states), Process.myUserHandle())
+    val info = LauncherActivityInfo::class.java.declaredConstructors.first { it.parameterCount == 2 }.apply { isAccessible = true }.newInstance(app, inner) as LauncherActivityInfo
+    return AppEntry("$pkg/$pkg.Main", pkg, ComponentName(pkg, "$pkg.Main"), Process.myUserHandle(), info, emptySet())
+}
+
 /** Which icon an app gets, with Sindry Icon Pack, without it, and when it does not answer. */
 @RunWith(RobolectricTestRunner::class)
 @org.robolectric.annotation.Config(application = LauncherApp::class, sdk = [34], shadows = [WithPack::class])
@@ -209,19 +224,7 @@ class SindryPackTest {
         Robolectric.buildContentProvider(PretendPack::class.java).create(SindryPack.AUTHORITY)
     }
 
-    private fun entry(pkg: String): AppEntry {
-        val activity = ActivityInfo().apply {
-            packageName = pkg
-            name = "$pkg.Main"
-            applicationInfo = ApplicationInfo().apply { packageName = pkg }
-        }
-        // What Android gives a launcher for each app; its constructors are not public.
-        val states = Class.forName("android.content.pm.IncrementalStatesInfo")
-        val inner = Class.forName("android.content.pm.LauncherActivityInfoInternal").getDeclaredConstructor(ActivityInfo::class.java, states, UserHandle::class.java)
-            .newInstance(activity, org.robolectric.shadow.api.Shadow.newInstanceOf(states), Process.myUserHandle())
-        val info = LauncherActivityInfo::class.java.declaredConstructors.first { it.parameterCount == 2 }.apply { isAccessible = true }.newInstance(app, inner) as LauncherActivityInfo
-        return AppEntry("$pkg/$pkg.Main", pkg, ComponentName(pkg, "$pkg.Main"), Process.myUserHandle(), info, emptySet())
-    }
+    private fun entry(pkg: String) = entry(app, pkg)
 
     private fun until(done: () -> Boolean) {
         val end = System.currentTimeMillis() + 10_000

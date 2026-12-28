@@ -312,6 +312,31 @@
     <string name="no_pack">Aucun pack</string>
     <string name="no_pack_why">Icônes en blanc automatique, en gris ou d’origine</string>
     <string name="no_pack_installed">Aucun pack trouvé sur ce téléphone.</string>
+    <string name="hand">Icônes choisies à la main</string>
+    <string name="hand_why">Une icône personnalisée garde son dessin quand tu changes de pack. Tu peux tout réinitialiser, ou remettre une seule appli.</string>
+    <string name="hand_none">Aucune pour l’instant : toutes tes icônes suivent le réglage commun.</string>
+    <string name="hand_open">Les voir ou les remettre au pack</string>
+    <string name="hand_reset">Tout remettre au pack</string>
+    <string name="hand_reset_auto">Tout remettre en automatique</string>
+    <string name="hand_one">Remettre %1$s au pack</string>
+    <string name="hand_one_auto">Remettre %1$s en automatique</string>
+    <string name="hand_done">Icônes réinitialisées</string>
+    <string name="hand_one_done">%1$s : icône réinitialisée</string>
+    <string name="hand_drawing">Dessin de la bibliothèque</string>
+    <string name="hand_pack_gone">Pack désinstallé</string>
+    <string name="hand_new_pack">Passer au nouveau pack</string>
+    <string name="hand_keep_all">Les garder</string>
+    <string name="hand_keep_why">Tes noms, tes dispositions et tes catégories ne changent pas, quel que soit ton choix.</string>
+    <plurals name="hand_count">
+        <item quantity="one">%d icône</item>
+        <item quantity="many">%d icônes</item>
+        <item quantity="other">%d icônes</item>
+    </plurals>
+    <plurals name="hand_keep">
+        <item quantity="one">%d icône choisie à la main garde son dessin.</item>
+        <item quantity="many">%d icônes choisies à la main gardent leur dessin.</item>
+        <item quantity="other">%d icônes choisies à la main gardent leur dessin.</item>
+    </plurals>
     <string name="uncovered">Applications absentes du pack</string>
     <string name="uncovered_white">Blanc automatique</string>
     <string name="shape">Forme</string>
