@@ -20,6 +20,20 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.createBitmap
 import io.github.burnout293.launcher.apps.AppEntry
 import io.github.burnout293.launcher.data.Config
+import io.github.burnout293.launcher.data.IconLook
+import io.github.burnout293.launcher.data.IconShape
+import io.github.burnout293.launcher.data.IconStyle
+import io.github.burnout293.launcher.data.Ink
+import io.github.burnout293.launcher.data.iconLook
+import io.github.burnout293.launcher.data.untold
+import io.github.burnout293.launcher.data.withPack
+import io.github.burnout293.launcher.data.withStyle
+import io.github.burnout293.launcher.icons.StyleLink
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import io.github.burnout293.launcher.data.ConfigJson
 import io.github.burnout293.launcher.data.Uncovered
 import io.github.burnout293.launcher.icons.IconPacks
@@ -109,14 +123,25 @@ class PretendPack : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         asked += method
         if (slow) Thread.sleep(3_000)
+        if (method == "style" || method == "setStyle") return style(method, arg, extras)
         return Bundle().apply {
             putBoolean("ok", method != "outline" || arg == drawn)
             putInt("contract", contract)
+            if (keepsStyle) putStringArray("methods", arrayOf("hello", "choices", "outline", "style", "setStyle"))
             putStringArray("components", choices.keys.toTypedArray())
             putStringArray("drawables", choices.values.toTypedArray())
             putBoolean("outlines", true)
             if (arg == drawn) putByteArray("png", ByteArrayOutputStream().also { out -> createBitmap(8, 8).apply { eraseColor(Color.GREEN) }.compress(Bitmap.CompressFormat.PNG, 100, out) }.toByteArray())
         }
+    }
+
+    /** Part 3 of its docs/LAUNCHER.md. */
+    private fun style(method: String, arg: String?, extras: Bundle?) = Bundle().apply {
+        val taken = method == "style" || extras!!.getLong("revision") == revision
+        if (method == "setStyle" && taken) worn(arg!!)
+        putBoolean("ok", taken && keepsStyle)
+        putLong("revision", revision)
+        style?.let { putString("style", it) }
     }
 
     override fun onCreate() = true
@@ -131,6 +156,14 @@ class PretendPack : ContentProvider() {
         var choices = emptyMap<String, String>()
         var contract = 1
         var slow = false
+        var keepsStyle = false
+        @Volatile var style: String? = null
+        @Volatile var revision = 0L
+
+        fun worn(text: String) {
+            style = text
+            revision += 7
+        }
         var drawn: String? = null
     }
 }
@@ -200,6 +233,9 @@ class SindryPackTest {
         PretendPack.choices = emptyMap()
         PretendPack.contract = 1
         PretendPack.slow = false
+        PretendPack.keepsStyle = false
+        PretendPack.style = null
+        PretendPack.revision = 0
         PretendPack.drawn = null
         Signed.core = true
         WithPack.there = true
@@ -330,6 +366,151 @@ class SindryPackTest {
         val chosen = app.icons.load(entry("a.a"), config.copy(iconOverrides = mapOf("a.a/a.a.Main" to "pack:${SindryPack.PACKAGE}/chosen"))).icon.asAndroidBitmap()
         assertTrue(usual.sameAs(lost))
         assertFalse(usual.sameAs(chosen))
+    }
+
+    private val now get() = app.store.config.value
+    private val blue = IconStyle(ink = Ink.ONE, color = 0xFF2266FF.toInt(), size = 120)
+    private val theirs = IconLook(IconStyle(ink = Ink.APP, halo = true, glow = 8), IconShape.DROP)
+    private val nothing = JsonObject(emptyMap())
+
+    /** As the launcher does each time it starts, or hears that something changed. */
+    private fun meet(wait: Long = 4_000) = SindryPack(app, wait).let { pack ->
+        pack.refresh()
+        runBlocking { StyleLink(app.store, pack).meet() }
+    }
+
+    private fun wearing(style: IconStyle) {
+        install()
+        PretendPack.keepsStyle = true
+        app.store.edit { Config(iconPack = SindryPack.PACKAGE, iconStyle = style, shape = IconShape.ROUND, welcomed = true) }
+    }
+
+    @Test
+    fun theFirstTimeOurStyleIsOnlyOffered() {
+        wearing(blue)
+        assertTrue(meet())
+        assertEquals(IconLook(blue, IconShape.ROUND), IconLook.read(PretendPack.style!!)!!.first)
+        assertEquals("nothing moved here", blue to IconShape.ROUND, now.iconStyle to now.shape)
+        assertNull(now.untold)
+        assertEquals(1, PretendPack.asked.count { it == "setStyle" })
+        assertTrue(meet())
+        assertEquals("already the same", 1, PretendPack.asked.count { it == "setStyle" })
+    }
+
+    @Test
+    fun aStyleOfThePackIsNeverReplacedByTheFirstMeeting() {
+        wearing(blue)
+        PretendPack.worn(theirs.write(nothing))
+        assertTrue(meet())
+        assertEquals(theirs, now.iconLook)
+        assertFalse("setStyle" in PretendPack.asked)
+        // Another pack: the launcher has its own style again. Then the one of the pack again.
+        app.store.edit { it.withPack("another.pack") }
+        assertEquals(blue to IconShape.ROUND, now.iconStyle to now.shape)
+        assertNull(now.packStyle)
+        assertTrue(meet())
+        assertEquals("not its business", blue, now.iconStyle)
+        app.store.edit { it.withPack(SindryPack.PACKAGE) }
+        assertTrue(meet())
+        assertEquals(theirs, now.iconLook)
+    }
+
+    @Test
+    fun aChangeGoesBothWays() {
+        wearing(blue)
+        // A field that this version does not know comes back as it was.
+        PretendPack.worn(theirs.write(JsonObject(mapOf("sparkle" to JsonPrimitive(3)))))
+        meet()
+        app.store.edit { it.withStyle { style -> style.copy(size = 80) } }
+        assertEquals(80, now.untold!!.style.size)
+        assertTrue(meet())
+        val (look, more) = IconLook.read(PretendPack.style!!)!!
+        assertEquals(theirs.copy(style = theirs.style.copy(size = 80)), look)
+        assertEquals(JsonPrimitive(3), more["sparkle"])
+        assertNull(now.untold)
+        // Changed there.
+        PretendPack.worn(IconLook(blue).write(more))
+        assertTrue(meet())
+        assertEquals(IconLook(blue), now.iconLook)
+        // Changed on both sides: the pack is right.
+        app.store.edit { it.withStyle { style -> style.copy(size = 70) } }
+        PretendPack.worn(theirs.write(more))
+        assertTrue(meet())
+        assertEquals(theirs, now.iconLook)
+    }
+
+    @Test
+    fun withoutAnAnswerNothingIsLost() {
+        wearing(blue)
+        PretendPack.worn(theirs.write(nothing))
+        meet()
+        app.store.edit { it.withStyle { style -> style.copy(size = 80) } }
+        PretendPack.slow = true
+        assertFalse(meet(wait = 100))
+        assertEquals("still drawn, still to be told", 80, now.untold!!.style.size)
+        PretendPack.slow = false
+        assertTrue(meet())
+        assertEquals(80, IconLook.read(PretendPack.style!!)!!.first.style.size)
+        // Not a style: nothing is taken from it.
+        PretendPack.worn("{\"size\":60}")
+        assertFalse(meet())
+        assertEquals(80, now.iconStyle.size)
+    }
+
+    @Test
+    fun anOlderPackOrNoneLeavesTheLauncherItsOwn() {
+        wearing(blue)
+        PretendPack.keepsStyle = false
+        assertTrue(meet())
+        assertFalse("style" in PretendPack.asked)
+        assertEquals(blue to null, now.iconStyle to now.packStyle)
+        PretendPack.keepsStyle = true
+        PretendPack.worn(theirs.write(nothing))
+        meet()
+        assertEquals(theirs, now.iconLook)
+        shadowOf(app.packageManager).deletePackage(SindryPack.PACKAGE)
+        Signed.core = false
+        assertTrue(meet())
+        assertEquals(blue to null, now.iconStyle to now.packStyle)
+    }
+
+    @Test
+    fun aBackupBringsItsStyleToThePack() {
+        wearing(blue)
+        meet()
+        val text = app.store.export()
+        assertFalse("belongs to this phone", "packStyle" in text)
+        PretendPack.worn(theirs.write(nothing))
+        meet()
+        assertTrue(app.store.restore(text))
+        assertEquals(blue, now.untold!!.style)
+        assertTrue(meet())
+        assertEquals(blue, IconLook.read(PretendPack.style!!)!!.first.style)
+    }
+
+    @Test
+    fun theStyleAsItIsWritten() {
+        val written = Json.parseToJsonElement(IconLook().write(nothing)).jsonObject
+        assertEquals(setOf("size", "stroke", "ink", "color", "second", "colored", "fill", "shadow", "halo", "glow", "relief", "opacity", "bounce", "breathe", "flow", "shape"), written.keys)
+        assertEquals("AS_IS", written["ink"]!!.jsonPrimitive.content)
+        val (look, more) = IconLook.read("""{"ink":"ONE","glow":100,"size":5,"colored":"FUTURE","shape":"FUTURE","new":[1]}""")!!
+        assertEquals(IconLook(IconStyle(ink = Ink.ONE, glow = 10, size = 60)), look)
+        assertEquals(setOf("new"), more.keys)
+        for (bad in listOf("", "[]", "{}", "{\"size\":100}", "{\"ink\":\"ONE\",\"size\":\"big\"}")) assertNull(bad, IconLook.read(bad))
+    }
+
+    /** The whole way: chosen in the launcher, told by itself, then changed by the pack while the home is shown. */
+    @Test
+    fun theHomeFollowsByItself() {
+        wearing(blue)
+        app.icons
+        until { now.packStyle != null }
+        app.store.edit { it.withStyle { style -> style.copy(size = 90) } }
+        until { ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS); IconLook.read(PretendPack.style!!)!!.first.style.size == 90 }
+        until { now.untold == null }
+        PretendPack.worn(theirs.write(nothing))
+        app.contentResolver.notifyChange(SindryPack.STYLE, null)
+        until { now.iconLook == theirs }
     }
 
     private val folder get() = File(app.noBackupFilesDir, "packs")

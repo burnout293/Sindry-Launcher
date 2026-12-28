@@ -42,7 +42,7 @@ data class IconStyle(
     val breathes: Boolean get() = breathe && halo
     val flows: Boolean get() = flow && ink == Ink.GRADIENT
 
-    /** A backup can be written by hand: nothing in it may hide the icons or stop the launcher. */
+    /** Within the limits of the settings. */
     fun sane(): IconStyle = copy(
         size = size.coerceIn(SIZES), stroke = if (stroke.isFinite()) stroke.coerceIn(STROKES) else STROKE, glow = glow.coerceIn(GLOWS), opacity = opacity.coerceIn(OPACITIES),
         color = color or OPAQUE, second = second or OPAQUE,

@@ -71,12 +71,13 @@ class ConfigStore(context: Context, scope: CoroutineScope) {
         } catch (_: IllegalArgumentException) {
             return false
         }
-        _config.value = config.portable().copy(welcomed = true, iconStyle = config.iconStyle.sane(), myStyles = config.myStyles.map { it.copy(style = it.style.sane()) })
+        val clean = config.portable().sane().copy(welcomed = true)
+        _config.update(clean::restoredOver)
         return true
     }
 
     private fun load(): Config = try {
-        if (file.baseFile.exists()) ConfigJson.decodeFromString(file.readFully().decodeToString()) else Config()
+        if (file.baseFile.exists()) ConfigJson.decodeFromString<Config>(file.readFully().decodeToString()).sane() else Config()
     } catch (e: Exception) {
         Log.w(TAG, "Unreadable configuration, starting afresh", e)
         // Kept aside: a launcher must start, but the user's work must not vanish.

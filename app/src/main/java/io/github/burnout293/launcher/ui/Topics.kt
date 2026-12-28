@@ -12,7 +12,7 @@ enum class Topic(val title: Int, val glyph: Int, val common: Boolean, private va
     SETUP(R.string.setup, R.drawable.g_check, false, Part.STEPS, Part.NOW, Part.MOVE),
     HOME(R.string.home, R.drawable.g_house, false, Part.LAYOUT, Part.WALLPAPER),
     GESTURES(R.string.gestures, R.drawable.g_move, false, Part.GESTURES),
-    ICONS(R.string.icons, R.drawable.g_shapes, false, Part.STYLES, Part.SIZE, Part.INK, Part.COLORED, Part.SHAPE, Part.EFFECTS, Part.MOTION, Part.PACK, Part.HAND, Part.UNCOVERED, Part.BADGES),
+    ICONS(R.string.icons, R.drawable.g_shapes, false, Part.ATELIER, Part.STYLES, Part.SIZE, Part.INK, Part.COLORED, Part.SHAPE, Part.EFFECTS, Part.MOTION, Part.PACK, Part.HAND, Part.UNCOVERED, Part.BADGES),
     APPS(R.string.apps, R.drawable.g_layout_grid, false, Part.CATEGORIES, Part.HIDDEN),
     SEARCH(R.string.search, R.drawable.g_search, false, Part.SOURCES, Part.WEB, Part.KEYBOARD),
     NEWS(R.string.news, R.drawable.g_newspaper, false, Part.NEWS),
@@ -57,6 +57,7 @@ enum class Part(val title: Int, val why: Int?, val settings: List<Pair<Int, Int?
         R.string.home_gestures, R.string.home_gestures_why,
         listOf(R.string.gesture_double, R.string.gesture_up, R.string.gesture_down, R.string.gesture_two_up, R.string.gesture_two_down, R.string.swipe_marks).map { it why null },
     ),
+    ATELIER(R.string.atelier, R.string.atelier_why, listOf(R.string.atelier_open why null)),
     STYLES(
         R.string.styles, R.string.styles_why,
         listOf(
@@ -120,6 +121,7 @@ enum class Part(val title: Int, val why: Int?, val settings: List<Pair<Int, Int?
 
     /** Badges need a service that the light edition does not have. */
     fun here(config: Config, core: ByCore): Boolean = when (this) {
+        ATELIER -> config.packStyle != null
         BADGES -> BuildConfig.SERVICES
         WEB -> config.search.web
         LOOK -> !core.look

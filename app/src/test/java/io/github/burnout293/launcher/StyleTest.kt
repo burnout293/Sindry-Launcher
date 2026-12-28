@@ -247,6 +247,14 @@ class IconPaintTest {
         assertEquals(IconStyle(size = 160, stroke = .75f, opacity = 30, glow = 10, color = 0xFF0000FF.toInt()), app.store.config.value.iconStyle)
     }
 
+    /** Written by hand, or by a version with other limits. */
+    @Test
+    fun theFileOfTheLauncherIsBroughtBackWithinItsLimits() {
+        java.io.File(app.filesDir, "launcher.json").writeText("""{"homes":{},"iconStyle":{"glow":100,"halo":true},"myStyles":[{"id":"a","name":"A","style":{"size":900}}],"ownStyle":{"style":{"opacity":1}}}""")
+        val config = io.github.burnout293.launcher.data.ConfigStore(app, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Job())).config.value
+        assertEquals(listOf(10, 160, 30), listOf(config.iconStyle.glow, config.myStyles.single().style.size, config.ownStyle!!.style.opacity))
+    }
+
     @Test
     fun iconsNeverTouchEachOther() {
         fun items(count: Int) = (1..count).map { HomeItem(ItemKind.APP, "app$it") }

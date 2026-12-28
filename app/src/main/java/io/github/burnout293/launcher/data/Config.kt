@@ -73,6 +73,10 @@ data class Config(
     val shape: IconShape = IconShape.NONE,
     val iconStyle: IconStyle = IconStyle(),
     val myStyles: List<SavedStyle> = emptyList(),
+    /** The launcher's own style, put aside while Sindry Icon Pack keeps the one in use. */
+    val ownStyle: IconLook? = null,
+    /** Belongs to one phone: not in the backups. */
+    val packStyle: PackStyle? = null,
     val uncovered: Uncovered = Uncovered.WHITE,
     val badges: BadgeMode = BadgeMode.DOT,
     val swipeMarks: Boolean = true,
@@ -126,8 +130,9 @@ data class Config(
         },
     )
 
-    /** Widgets belong to one phone: their numbers mean nothing on another one. */
+    /** Widgets belong to one phone, as what its icon pack said: they mean nothing on another one. */
     fun portable(): Config = copy(
+        packStyle = null,
         homes = homes.mapValues { (_, plan) -> plan.copy(items = plan.items.filterNot { it.kind == ItemKind.WIDGET }) },
     )
 

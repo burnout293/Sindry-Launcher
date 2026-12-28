@@ -73,6 +73,7 @@ import io.github.burnout293.launcher.data.HomeItem
 import io.github.burnout293.launcher.data.HomeLayout
 import io.github.burnout293.launcher.data.ItemKind
 import io.github.burnout293.launcher.data.withInFolder
+import io.github.burnout293.launcher.data.withPack
 import io.github.burnout293.launcher.data.withoutFolder
 import io.github.burnout293.launcher.home.Homes
 import io.github.burnout293.launcher.home.categories
@@ -488,7 +489,7 @@ private fun PacksSheet() {
     val packs by produceState<List<PackInfo>?>(null) { value = withContext(Dispatchers.IO) { IconPacks.installed(context) } }
     fun choose(pkg: String) {
         val changes = pkg != config.iconPack
-        app.store.edit { it.copy(iconPack = pkg) }
+        app.store.edit { it.withPack(pkg) }
         shell.closeSheet()
         if (changes && app.apps.apps.value.orEmpty().withOwnIcon(config).isNotEmpty()) shell.show(Sheet.NewPack)
     }

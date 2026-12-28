@@ -18,6 +18,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import io.github.burnout293.launcher.data.BadgeMode
 import io.github.burnout293.launcher.data.Config
+import io.github.burnout293.launcher.data.IconLook
+import io.github.burnout293.launcher.data.PackStyle
+import io.github.burnout293.launcher.icons.SindryPack
+import org.robolectric.Shadows.shadowOf
 import io.github.burnout293.launcher.data.Engine
 import io.github.burnout293.launcher.data.HomeLayout
 import io.github.burnout293.launcher.data.IconShape
@@ -209,7 +213,23 @@ class SettingsTest {
     }
 
     @Test
-    fun eachPartIsOnOnePage() = assertEquals(Part.entries.toSet(), (Topic.entries.flatMap { it.parts(Config()) }.also { assertEquals(it.size, it.toSet().size) } + Topic.entries.flatMap { it.parts(Config(), ByCore(updates = true, look = true)) }).toSet())
+    fun eachPartIsOnOnePage() = assertEquals(Part.entries.toSet(), (Topic.entries.flatMap { it.parts(Config()) }.also { assertEquals(it.size, it.toSet().size) } + Topic.entries.flatMap { it.parts(Config(packStyle = PackStyle(IconLook(), 1)), ByCore(updates = true, look = true)) }).toSet())
+
+    @Test
+    fun theAtelierIsOnlyOfferedWhenThePackKeepsTheStyle() {
+        assertTrue(find("atelier").none { it.part == Part.ATELIER })
+        assertEquals(Topic.ICONS, find("atelier", Config(packStyle = PackStyle(IconLook(), 1))).first { it.part == Part.ATELIER }.topic)
+        screen.runOnUiThread { app.store.edit { it.copy(packStyle = PackStyle(IconLook(), 1)) } }
+        val pack = android.content.ComponentName(SindryPack.PACKAGE, "Main")
+        shadowOf(app.packageManager).run {
+            addActivityIfNotPresent(pack)
+            addIntentFilterForActivity(pack, android.content.IntentFilter(android.content.Intent.ACTION_MAIN).apply { addCategory(android.content.Intent.CATEGORY_LAUNCHER) })
+        }
+        open(Topic.ICONS)
+        touch("Ouvrir l’Atelier")
+        val sent = shadowOf(app).nextStartedActivity
+        assertEquals(SindryPack.PACKAGE to "atelier", sent.component!!.packageName to sent.getStringExtra("page"))
+    }
 
     @Test
     fun withoutCoreNothingSpeaksOfIt() = assertTrue(find("Core").all { it.part == Part.UPDATE_NEWS })

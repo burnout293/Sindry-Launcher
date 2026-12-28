@@ -29,6 +29,7 @@ import io.github.burnout293.launcher.data.IconShape
 import io.github.burnout293.launcher.data.IconStyle
 import io.github.burnout293.launcher.data.Ink
 import io.github.burnout293.launcher.data.Uncovered
+import io.github.burnout293.launcher.data.untold
 import io.github.burnout293.launcher.icons.IconPaint.Companion.drawShadow
 import io.github.burnout293.launcher.system.WallpaperLink
 import java.io.File
@@ -88,6 +89,7 @@ class IconLoader(private val context: Context, private val apps: AppRepository, 
 
     // Sindry Icon Pack can draw the apps it does not know. The icon of the app is shown first, then replaced.
     private val sindry = SindryPack(context)
+    private val style = StyleLink(store, sindry)
     private val waiting = Channel<Pair<AppEntry, Config>>(Channel.UNLIMITED)
     private val pending: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val refused = ConcurrentHashMap<String, Pair<AppEntry, Config>>()
@@ -129,6 +131,8 @@ class IconLoader(private val context: Context, private val apps: AppRepository, 
             ready.await()
             refreshFilter()
             launch(Dispatchers.IO) { for ((app, config) in waiting) outline(app, config) }
+            // A slider is moved more than once: the pack learns the style when the user stops.
+            launch { store.config.map { it.untold }.distinctUntilChanged().collectLatest { if (it != null) { delay(400); shareStyle() } } }
             store.config.map { it.iconPack }.distinctUntilChanged().collect { retries = 0; if (it == SindryPack.PACKAGE) askPack() }
         }
         // The colours of the icons may come from the wallpaper.
@@ -188,17 +192,23 @@ class IconLoader(private val context: Context, private val apps: AppRepository, 
     private fun askPack(told: Boolean = false) {
         scope.launch {
             val changed = withContext(Dispatchers.IO) {
-                sindry.watch {
+                sindry.watch({
                     retries = 0
                     askPack(told = true)
-                }
+                }, ::shareStyle)
                 sindry.refresh().also { if (told) notes.forgetOutlines() }
             }
             if (changed || told) forget()
-            if (sindry.silent) return@launch askLater()
+            val met = withContext(Dispatchers.IO) { style.meet() }
+            if (sindry.silent || !met) return@launch askLater()
             // Those it had no time to draw.
             refused.values.toList().also { refused.clear() }.forEach { if (pending.add(drawingKey(it.first, it.second))) waiting.trySend(it) }
         }
+    }
+
+    /** Not from the middle of a change of style: what is asked goes to its end. */
+    private fun shareStyle() {
+        scope.launch { if (!withContext(Dispatchers.IO) { style.meet() }) askLater() }
     }
 
     /** It took too long: perhaps the phone was busy. A few more tries, then not before the next change. */

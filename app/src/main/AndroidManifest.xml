@@ -45,6 +45,11 @@
         android:supportsRtl="false"
         android:theme="@style/Theme.Launcher">
 
+        <!-- Tells Sindry Icon Pack that this version shares its style: docs/LAUNCHER.md of its repository, part 3. -->
+        <meta-data
+            android:name="io.github.burnout293.iconpack.style"
+            android:value="2" />
+
         <activity
             android:name=".MainActivity"
             android:clearTaskOnLaunch="true"

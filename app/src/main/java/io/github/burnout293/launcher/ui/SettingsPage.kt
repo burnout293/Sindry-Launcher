@@ -361,6 +361,10 @@ private fun PartContent(part: Part, activity: MainActivity, runner: Runner) {
             SwitchLine(stringResource(R.string.swipe_marks), config.swipeMarks) { v -> edit { it.copy(swipeMarks = v) } }
         }
 
+        Part.ATELIER -> PillButton(stringResource(R.string.atelier_open), glyph = R.drawable.g_external_link) {
+            activity.packageManager.getLaunchIntentForPackage(SindryPack.PACKAGE)?.let { runner.start(it.putExtra("page", "atelier")) }
+        }
+
         Part.STYLES -> StylesPart()
         Part.SIZE -> SizePart()
         Part.INK -> InkPart()

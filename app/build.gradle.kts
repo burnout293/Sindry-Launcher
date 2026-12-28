@@ -30,8 +30,8 @@ android {
         applicationId = "io.github.burnout293.launcher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.6.0"
+        versionCode = 10
+        versionName = "0.7.0"
         buildConfigField("boolean", "SERVICES", "true")
         buildConfigField("String", "NEWS", "\"${news(versionName!!)}\"")
     }
