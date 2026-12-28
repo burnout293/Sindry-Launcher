@@ -10,8 +10,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 
-/** Keeps the style of the launcher and the one of Sindry Icon Pack the same. */
-class StyleLink(private val store: ConfigStore, private val pack: SindryPack) {
+/** Keeps the style of the launcher and the one of Sindry Icon Pack the same. [ownName]: for a style made here, that the one of the pack replaces. */
+class StyleLink(private val store: ConfigStore, private val pack: SindryPack, private val ownName: String) {
     private val turn = Mutex()
 
     /** False when the pack did not answer: to try again later. Not on the main thread. */
@@ -39,7 +39,7 @@ class StyleLink(private val store: ConfigStore, private val pack: SindryPack) {
                 when {
                     it.iconPack != SindryPack.PACKAGE -> it
                     said.taken -> it.told(mine, now)
-                    else -> it.following(now)
+                    else -> it.following(now, ownName)
                 }
             }
             if (store.config.value.iconLook == now.seen) return true

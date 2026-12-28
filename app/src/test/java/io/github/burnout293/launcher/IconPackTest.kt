@@ -19,7 +19,10 @@ import android.os.UserHandle
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.graphics.createBitmap
 import io.github.burnout293.launcher.apps.AppEntry
+import io.github.burnout293.launcher.data.Colored
 import io.github.burnout293.launcher.data.Config
+import io.github.burnout293.launcher.data.ReadyStyle
+import io.github.burnout293.launcher.data.SavedStyle
 import io.github.burnout293.launcher.data.IconLook
 import io.github.burnout293.launcher.data.IconShape
 import io.github.burnout293.launcher.data.IconStyle
@@ -376,7 +379,7 @@ class SindryPackTest {
     /** As the launcher does each time it starts, or hears that something changed. */
     private fun meet(wait: Long = 4_000) = SindryPack(app, wait).let { pack ->
         pack.refresh()
-        runBlocking { StyleLink(app.store, pack).meet() }
+        runBlocking { StyleLink(app.store, pack, "Mon style du launcher").meet() }
     }
 
     private fun wearing(style: IconStyle) {
@@ -413,6 +416,31 @@ class SindryPackTest {
         app.store.edit { it.withPack(SindryPack.PACKAGE) }
         assertTrue(meet())
         assertEquals(theirs, now.iconLook)
+    }
+
+    @Test
+    fun aStyleMadeHereIsNotLostAtTheFirstMeeting() {
+        wearing(blue)
+        PretendPack.worn(theirs.write(nothing))
+        // The name is taken by another style.
+        val other = SavedStyle("x", "mon style du launcher", IconStyle(size = 70))
+        app.store.edit { it.copy(myStyles = listOf(other)) }
+        meet()
+        assertEquals(listOf(other, SavedStyle("launcher2", "Mon style du launcher 2", blue, IconShape.ROUND)), now.myStyles)
+        // Not when the pack wins later, nor when it is chosen again.
+        app.store.edit { it.withStyle { style -> style.copy(size = 75) } }
+        PretendPack.worn(IconLook(IconStyle(ink = Ink.ONE)).write(nothing))
+        meet()
+        app.store.edit { it.withPack("another.pack").withPack(SindryPack.PACKAGE) }
+        meet()
+        assertEquals(2, now.myStyles.size)
+        // Nor what can be found again: a ready style, the first look, or the same as the pack.
+        val usual = Config(iconPack = SindryPack.PACKAGE)
+        for (config in listOf(usual, usual.copy(iconStyle = IconStyle(colored = Colored.FLAT)), ReadyStyle.NEON.on(usual), usual.copy(iconStyle = IconStyle(ink = Ink.ONE)))) {
+            app.store.edit { config }
+            meet()
+            assertTrue("$config", now.packStyle != null && now.myStyles.isEmpty())
+        }
     }
 
     @Test

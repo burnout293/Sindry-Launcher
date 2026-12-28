@@ -56,11 +56,21 @@ val Config.untold: IconLook? get() = iconLook.takeIf { packStyle != null && it !
 
 private fun Config.withLook(look: IconLook) = copy(iconStyle = look.style, shape = look.shape)
 
-/** The pack decides. The launcher's own style is put aside the first time. */
-fun Config.following(said: PackStyle): Config = withLook(said.seen).copy(ownStyle = ownStyle ?: iconLook, packStyle = said)
+/** The pack decides. The launcher's own style is put aside the first time, and kept as [name] if the user made it. */
+fun Config.following(said: PackStyle, name: String): Config =
+    (if (packStyle == null && iconLook != said.seen) keepOwnWork(name) else this).withLook(said.seen).copy(ownStyle = ownStyle ?: iconLook, packStyle = said)
+
+/** Adds the style in use to those of the user, unless it can be found again without that. */
+private fun Config.keepOwnWork(name: String): Config {
+    if (ReadyStyle.of(this) != null || myStyles.any { it.style == iconStyle && it.shape == shape }) return this
+    val free = generateSequence(1) { it + 1 }.first { n -> myStyles.none { it.id == "launcher$n" || it.name.equals(numbered(name, n), ignoreCase = true) } }
+    return copy(myStyles = myStyles + SavedStyle("launcher$free", numbered(name, free), iconStyle, shape))
+}
+
+private fun numbered(name: String, n: Int) = if (n == 1) name else "$name $n"
 
 /** The pack took [told]. What the user changed since stays, and will be told in turn. */
-fun Config.told(told: IconLook, said: PackStyle): Config = if (iconLook == told) following(said) else copy(ownStyle = ownStyle ?: told, packStyle = said)
+fun Config.told(told: IconLook, said: PackStyle): Config = if (iconLook == told) withLook(said.seen).copy(ownStyle = ownStyle ?: told, packStyle = said) else copy(ownStyle = ownStyle ?: told, packStyle = said)
 
 /** No pack keeps the style any more: back to the launcher's own. */
 fun Config.alone(): Config = if (ownStyle == null && packStyle == null) this else withLook(ownStyle ?: iconLook).copy(ownStyle = null, packStyle = null)

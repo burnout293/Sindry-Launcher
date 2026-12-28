@@ -413,6 +413,7 @@
     <string name="atelier">Atelier de Sindry Icon Pack</string>
     <string name="atelier_why">Tes icônes ont le même style ici et dans Sindry Icon Pack : un réglage changé d’un côté change aussi de l’autre.</string>
     <string name="atelier_open">Ouvrir l’Atelier</string>
+    <string name="style_own">Mon style du launcher</string>
     <string name="styles">Styles prêts</string>
     <string name="styles_why">Un point de départ : tout reste modifiable plus bas. Le même style vaut pour toutes les icônes, même celles choisies à la main.</string>
     <string name="ready_original">Simple</string>

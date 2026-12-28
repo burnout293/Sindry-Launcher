@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
+import io.github.burnout293.launcher.R
 import io.github.burnout293.launcher.apps.AppEntry
 import io.github.burnout293.launcher.apps.AppRepository
 import io.github.burnout293.launcher.data.Colored
@@ -89,7 +90,7 @@ class IconLoader(private val context: Context, private val apps: AppRepository, 
 
     // Sindry Icon Pack can draw the apps it does not know. The icon of the app is shown first, then replaced.
     private val sindry = SindryPack(context)
-    private val style = StyleLink(store, sindry)
+    private val style = StyleLink(store, sindry, context.getString(R.string.style_own))
     private val waiting = Channel<Pair<AppEntry, Config>>(Channel.UNLIMITED)
     private val pending: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val refused = ConcurrentHashMap<String, Pair<AppEntry, Config>>()
