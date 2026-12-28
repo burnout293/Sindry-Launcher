@@ -13,17 +13,28 @@ import org.xmlpull.v1.XmlPullParserFactory
 
 data class PackInfo(val pkg: String, val label: String)
 
+/** What a pack gives to apps, "package/activity" to a drawing. [days]: to the start of the name of 31 drawings, one for each day of the month. */
+class PackFilter(val icons: Map<String, String>, val days: Map<String, String> = emptyMap())
+
 /** An installed icon pack, with the drawings it gives to [apps]: a pack knows tens of thousands of others. */
-class IconPack(val pkg: String, private val resources: Resources, val apps: Set<String>, private val byComponent: Map<String, String>) {
+class IconPack(val pkg: String, private val resources: Resources, val apps: Set<String>, private val filter: PackFilter) {
     private val sindry get() = pkg == SindryPack.PACKAGE
 
     // An app often only renames its activity. The drawing its other activities have most often is the best guess.
-    private val byApp: Map<String, String> = if (!sindry) emptyMap() else byComponent.entries.groupBy({ it.key.substringBefore('/') }, { it.value })
-        .mapValues { (_, names) -> names.groupingBy { it }.eachCount().maxBy { it.value }.key }
+    private val byApp: Map<String, String> = mostly(filter.icons)
+    private val daysByApp: Map<String, String> = mostly(filter.days)
 
-    /** The drawings that suit an app, best first. [choices]: those the user made in the pack itself. */
-    fun namesFor(app: String, cls: String, choices: Map<String, String> = emptyMap()): List<String> =
-        listOfNotNull(choices["$app/$cls"], byComponent["$app/$cls"], byApp[app]).distinct()
+    private fun mostly(names: Map<String, String>) = if (!sindry) emptyMap() else names.entries.groupBy({ it.key.substringBefore('/') }, { it.value })
+        .mapValues { (_, all) -> all.groupingBy { it }.eachCount().maxBy { it.value }.key }
+
+    /** The drawings that suit an app on this [day] of the month, best first. [choices]: those the user made in the pack itself. */
+    fun namesFor(app: String, cls: String, day: Int, choices: Map<String, String> = emptyMap()): List<String> {
+        val key = "$app/$cls"
+        return listOfNotNull(choices[key], filter.days[key]?.let { it + day }, filter.icons[key], daysByApp[app]?.let { it + day }, byApp[app]).distinct()
+    }
+
+    /** Whether its icon may change from one day to the next. */
+    fun followsDay(app: String, cls: String) = "$app/$cls" in filter.days || app in daysByApp
 
     fun drawable(name: String): Drawable? {
         val id = resources.getIdentifier(name, "drawable", pkg)
@@ -71,7 +82,7 @@ object IconPacks {
         } catch (e: java.io.IOException) {
             Log.w("IconPacks", "$pkg has no list of words", e)
         }
-        val named = filter(resources, pkg) { true }?.values.orEmpty()
+        val named = filter(resources, pkg) { true }?.icons?.values.orEmpty()
         val listed = xml(resources, pkg, "drawable", ::readDrawings).orEmpty()
         return PackCatalogue.of(listed, named).takeIf { it.icons.isNotEmpty() }
     }
@@ -98,14 +109,17 @@ object IconPacks {
         }
     }
 
-    fun readFilter(parser: XmlPullParser, keep: (String) -> Boolean): Map<String, String> {
-        val map = LinkedHashMap<String, String>()
+    fun readFilter(parser: XmlPullParser, keep: (String) -> Boolean): PackFilter {
+        val icons = LinkedHashMap<String, String>()
+        val days = HashMap<String, String>()
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            if (parser.eventType != XmlPullParser.START_TAG || parser.name != "item") continue
+            if (parser.eventType != XmlPullParser.START_TAG || (parser.name != "item" && parser.name != "calendar")) continue
             val key = componentKey(parser.getAttributeValue(null, "component") ?: continue) ?: continue
-            if (keep(key)) map.putIfAbsent(key, parser.getAttributeValue(null, "drawable") ?: continue)
+            if (!keep(key)) continue
+            if (parser.name == "item") icons.putIfAbsent(key, parser.getAttributeValue(null, "drawable") ?: continue)
+            else days.putIfAbsent(key, parser.getAttributeValue(null, "prefix")?.ifEmpty { null } ?: continue)
         }
-        return map
+        return PackFilter(icons, days)
     }
 
     /** drawable.xml: titles of categories, each followed by its drawings. */

@@ -25,6 +25,7 @@ import io.github.burnout293.launcher.data.Uncovered
 import io.github.burnout293.launcher.icons.IconPack
 import io.github.burnout293.launcher.icons.IconPacks
 import io.github.burnout293.launcher.icons.PackCatalogue
+import io.github.burnout293.launcher.icons.PackFilter
 import io.github.burnout293.launcher.icons.SindryPack
 import java.io.ByteArrayOutputStream
 import java.lang.reflect.Proxy
@@ -133,12 +134,13 @@ class PackResources(from: Resources) : Resources(from.assets, from.displayMetric
         "appfilter" -> 1
         "exact" -> R.drawable.g_check
         "other" -> R.drawable.g_x
-        "chosen" -> R.drawable.g_house
+        "chosen", "day_28" -> R.drawable.g_house
+        "day_1" -> R.drawable.g_check
         else -> 0
     }
 
     override fun getXml(id: Int): XmlResourceParser {
-        val list = """<resources><item component="ComponentInfo{a.a/a.a.Main}" drawable="exact"/><item component="ComponentInfo{a.a/a.a.Old}" drawable="other"/><item component="ComponentInfo{b.b/b.b.Old}" drawable="other"/></resources>"""
+        val list = """<resources><item component="ComponentInfo{a.a/a.a.Main}" drawable="exact"/><item component="ComponentInfo{a.a/a.a.Old}" drawable="other"/><item component="ComponentInfo{b.b/b.b.Old}" drawable="other"/><item component="ComponentInfo{d.d/d.d.Main}" drawable="other"/><calendar component="ComponentInfo{d.d/d.d.Main}" prefix="day_"/></resources>"""
         val parser = XmlPullParserFactory.newInstance().newPullParser().apply { setInput(list.reader()) }
         return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(XmlResourceParser::class.java)) { _, method, args ->
             if (method.name == "close") null else XmlPullParser::class.java.getMethod(method.name, *method.parameterTypes).invoke(parser, *args.orEmpty())
@@ -218,8 +220,8 @@ class SindryPackTest {
         fun parser(text: String) = XmlPullParserFactory.newInstance().newPullParser().apply { setInput(text.reader()) }
         val drawings = IconPacks.readDrawings(parser("""<resources><version>1</version><category title="Neuf"/><item drawable="red_car"/><category title="Vide"/><category title="Tout"/><item drawable="red_car"/><item drawable="bus"/><item/></resources>"""))
         val filter = """<resources><iconback img1="x"/><item component="ComponentInfo{a.b/a.b.C}" drawable="bus"/><item component="ComponentInfo{d.e/.F}" drawable="mail"/><item component=":CALENDAR" drawable="cal"/></resources>"""
-        assertEquals(mapOf("d.e/d.e.F" to "mail"), IconPacks.readFilter(parser(filter)) { it.startsWith("d.e/") })
-        val all = PackCatalogue.of(drawings, IconPacks.readFilter(parser(filter)) { true }.values)
+        assertEquals(mapOf("d.e/d.e.F" to "mail"), IconPacks.readFilter(parser(filter)) { it.startsWith("d.e/") }.icons)
+        val all = PackCatalogue.of(drawings, IconPacks.readFilter(parser(filter)) { true }.icons.values)
         assertEquals("also what no app has", listOf("red_car", "bus", "mail"), all.icons.map { it.name })
         assertEquals(listOf("red_car"), all.find("car").map { it.name })
         assertEquals("Neuf", all.categories.first().second)
@@ -228,12 +230,12 @@ class SindryPackTest {
     @Test
     fun theOrderOfTheDrawings() {
         val pack = IconPacks.load(app, SindryPack.PACKAGE, setOf("a.a", "b.b", "c.c"))!!
-        assertEquals(listOf("chosen", "exact"), pack.namesFor("a.a", "a.a.Main", mapOf("a.a/a.a.Main" to "chosen")))
-        assertEquals("the activity was renamed", listOf("other"), pack.namesFor("b.b", "b.b.Main"))
-        assertTrue(pack.namesFor("c.c", "c.c.Main").isEmpty())
+        assertEquals(listOf("chosen", "exact"), pack.namesFor("a.a", "a.a.Main", 5, mapOf("a.a/a.a.Main" to "chosen")))
+        assertEquals("the activity was renamed", listOf("other"), pack.namesFor("b.b", "b.b.Main", 5))
+        assertTrue(pack.namesFor("c.c", "c.c.Main", 5).isEmpty())
         // Another pack keeps the rule it always had.
-        val another = IconPack("another", app.resources, setOf("b.b"), mapOf("b.b/b.b.Old" to "other"))
-        assertTrue(another.namesFor("b.b", "b.b.Main").isEmpty())
+        val another = IconPack("another", app.resources, setOf("b.b"), PackFilter(mapOf("b.b/b.b.Old" to "other")))
+        assertTrue(another.namesFor("b.b", "b.b.Main", 5).isEmpty())
     }
 
     @Test
@@ -308,6 +310,45 @@ class SindryPackTest {
         val chosen = app.icons.load(entry("a.a"), config.copy(iconOverrides = mapOf("a.a/a.a.Main" to "pack:${SindryPack.PACKAGE}/chosen"))).asAndroidBitmap()
         assertTrue(usual.sameAs(lost))
         assertFalse(usual.sameAs(chosen))
+    }
+
+    @Test
+    fun theDayPassesBeforeTheFixedDrawing() {
+        val days = PackFilter(mapOf("d.d/d.d.Main" to "other"), mapOf("d.d/d.d.Main" to "day_"))
+        for (pkg in listOf(SindryPack.PACKAGE, "another")) {
+            val pack = IconPack(pkg, app.resources, setOf("d.d"), days)
+            assertEquals(listOf("day_1", "other"), pack.namesFor("d.d", "d.d.Main", 1))
+            assertEquals("the choice of the user first", "chosen", pack.namesFor("d.d", "d.d.Main", 1, mapOf("d.d/d.d.Main" to "chosen")).first())
+            assertFalse(pack.followsDay("a.a", "a.a.Main"))
+        }
+        assertEquals("a renamed activity", listOf("day_31", "other"), IconPack(SindryPack.PACKAGE, app.resources, setOf("d.d"), days).namesFor("d.d", "d.d.New", 31))
+    }
+
+    @Test
+    fun onlyTheCalendarIsDrawnAgainTheNextDay() = runBlocking {
+        val icons = app.icons
+        val config = Config(iconPack = SindryPack.PACKAGE)
+        val calendar = entry("d.d")
+        val other = entry("a.a")
+        suspend fun now(day: Int): Bitmap {
+            icons.today = { day }
+            icons.checkDay()
+            return icons.load(calendar, config).asAndroidBitmap()
+        }
+        val last = now(28)
+        val still = icons.load(other, config)
+        val version = icons.version.value
+        assertTrue("the same day", last === now(28) && icons.version.value == version)
+        val first = now(1)
+        assertFalse(last.sameAs(first))
+        assertEquals(version + 1, icons.version.value)
+        assertTrue("the others are left alone", still === icons.cached(other, config))
+        val fixed = config.copy(iconOverrides = mapOf(calendar.key to "pack:${SindryPack.PACKAGE}/other"))
+        assertTrue("no drawing for this day", now(2).sameAs(icons.load(calendar, fixed).asAndroidBitmap()))
+        // An icon chosen by hand never moves.
+        val chosen = icons.load(calendar, fixed)
+        now(3)
+        assertTrue(chosen === icons.cached(calendar, fixed))
     }
 
     @Test

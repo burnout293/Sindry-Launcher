@@ -1,5 +1,6 @@
 package io.github.burnout293.launcher
 
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.graphics.Bitmap
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import io.github.burnout293.launcher.data.Config
 import io.github.burnout293.launcher.icons.IconPacks
 import io.github.burnout293.launcher.icons.PackCatalogue
@@ -93,6 +95,24 @@ class PickerTest {
         shot("search")
         screen.onNodeWithContentDescription("Carte").performClick()
         assertEquals("pack:${SindryPack.PACKAGE}/exact", picked)
+    }
+
+    @Test
+    fun theDateIsLookedAtWhileTheLauncherIsShown() {
+        var asked = 0
+        app.icons.today = { asked++; 1 }
+        for (action in listOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) {
+            val before = asked
+            app.sendBroadcast(Intent(action))
+            screen.waitForIdle()
+            assertTrue(action, asked > before)
+        }
+        screen.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        val hidden = asked
+        app.sendBroadcast(Intent(Intent.ACTION_DATE_CHANGED))
+        assertEquals("nothing while it is hidden", hidden, asked)
+        screen.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        assertTrue("coming back", asked > hidden)
     }
 
     @Test

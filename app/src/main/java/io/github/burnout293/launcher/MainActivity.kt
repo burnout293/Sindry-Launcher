@@ -1,7 +1,10 @@
 package io.github.burnout293.launcher
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -30,6 +33,9 @@ class MainActivity : ComponentActivity() {
 
     /** Whether the phone can blur the wallpaper right now: Android turns it off to save energy. */
     val canBlur = MutableStateFlow(false)
+    private val dayChange = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = app.icons.checkDay()
+    }
     private var blurListener: Any? = null
     private var blur = 0
 
@@ -78,6 +84,11 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.widgets.start()
+        // Only while it can be seen: coming back looks at the date anyway.
+        registerReceiver(dayChange, IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        })
     }
 
     override fun onResume() {
@@ -85,6 +96,7 @@ class MainActivity : ComponentActivity() {
         app.visible = true
         returns.value++
         app.askLookAgain()
+        app.icons.checkDay()
         // The window has no token before it is attached.
         window.decorView.post { app.wallpaper.greet(window.decorView.windowToken) }
     }
@@ -97,6 +109,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         app.widgets.stop()
+        unregisterReceiver(dayChange)
     }
 
     override fun onDestroy() {

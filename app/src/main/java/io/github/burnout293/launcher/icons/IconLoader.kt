@@ -26,6 +26,7 @@ import io.github.burnout293.launcher.data.Config
 import io.github.burnout293.launcher.data.ConfigStore
 import io.github.burnout293.launcher.data.Uncovered
 import java.lang.ref.SoftReference
+import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
@@ -69,6 +70,10 @@ class IconLoader(private val context: Context, private val apps: AppRepository, 
     private val outlined: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val follows get() = store.config.value.iconPack == SindryPack.PACKAGE
 
+    /** The day of the month, and the icons shown that follow it with the day they were drawn for. */
+    internal var today: () -> Int = { LocalDate.now().dayOfMonth }
+    private val dated = ConcurrentHashMap<String, Int>()
+
     private val _version = MutableStateFlow(0)
 
     /** Grows when icons already shown must be drawn again. */
@@ -91,6 +96,18 @@ class IconLoader(private val context: Context, private val apps: AppRepository, 
         scope.launch(Dispatchers.Default) {
             apps.apps.collect { list -> list?.forEach { load(it, store.config.value) } }
         }
+    }
+
+    /** The date may have changed: only the icons that show another day are drawn again. */
+    fun checkDay() {
+        val day = today()
+        val old = dated.filterValues { it != day }.keys
+        if (old.isEmpty()) return
+        for (key in old) {
+            dated.remove(key)
+            cache.remove(key)
+        }
+        _version.update { it + 1 }
     }
 
     /** Every icon must be drawn again. */
@@ -154,10 +171,16 @@ class IconLoader(private val context: Context, private val apps: AppRepository, 
 
     suspend fun load(app: AppEntry, config: Config): ImageBitmap = cached(app, config) ?: withContext(Dispatchers.Default) {
         val key = cacheKey(app, config)
-        val (picture, mayImprove) = draw(app, config)
+        val day = today()
+        val (picture, mayImprove, followsDay) = draw(app, config, day)
         val icon = shadowed(picture).asImageBitmap()
         outlined -= key
         cache.put(key, icon)
+        if (followsDay) {
+            dated[key] = day
+            // Midnight passed while it was drawn.
+            if (day != today()) checkDay()
+        }
         if (mayImprove && !refused.containsKey(key) && sindry.known.outlines && pending.add(key)) waiting.trySend(app to config)
         icon
     }
@@ -186,19 +209,22 @@ class IconLoader(private val context: Context, private val apps: AppRepository, 
         previews.get(key) ?: pack.drawable(name)?.let { plainBitmap(it, size).asImageBitmap() }?.also { previews.put(key, it) }
     }
 
-    /** The icon, and whether Sindry Icon Pack may still have something better: it is asked afterwards. */
-    private suspend fun draw(app: AppEntry, config: Config): Pair<Bitmap, Boolean> {
+    /** [mayImprove]: Sindry Icon Pack may still have something better, it is asked afterwards. [followsDay]: another one tomorrow. */
+    private data class Drawn(val picture: Bitmap, val mayImprove: Boolean = false, val followsDay: Boolean = false)
+
+    private suspend fun draw(app: AppEntry, config: Config, day: Int): Drawn {
         var chosen = config.iconOverrides[app.key]
-        chosen?.let(Drawing::parse)?.let { return drawingBitmap(it) to false }
+        chosen?.let(Drawing::parse)?.let { return Drawn(drawingBitmap(it)) }
         if (chosen?.startsWith("pack:") == true) {
-            chosen.removePrefix("pack:").let { pack(it.substringBefore('/'))?.drawable(it.substringAfter('/')) }?.let { return plainBitmap(it, size) to false }
+            chosen.removePrefix("pack:").let { pack(it.substringBefore('/'))?.drawable(it.substringAfter('/')) }?.let { return Drawn(plainBitmap(it, size)) }
             // The pack left, or renamed its drawing: back to the usual icon.
             chosen = null
         }
         val pack = if (chosen == null && config.iconPack.isNotEmpty()) pack(config.iconPack, app.pkg) else null
+        val followsDay = pack?.followsDay(app.pkg, app.component.className) == true
         val isSindry = pack?.pkg == SindryPack.PACKAGE
-        pack?.namesFor(app.pkg, app.component.className, if (isSindry) sindry.known.icons else emptyMap())?.firstNotNullOfOrNull(pack::drawable)?.let { return plainBitmap(it, size) to false }
-        return without(app, chosen ?: config.uncovered.name) to (isSindry && config.uncovered == Uncovered.WHITE)
+        pack?.namesFor(app.pkg, app.component.className, day, if (isSindry) sindry.known.icons else emptyMap())?.firstNotNullOfOrNull(pack::drawable)?.let { return Drawn(plainBitmap(it, size), followsDay = followsDay) }
+        return Drawn(without(app, chosen ?: config.uncovered.name), isSindry && config.uncovered == Uncovered.WHITE, followsDay)
     }
 
     /** The app's own icon, in the way the user wants. */
