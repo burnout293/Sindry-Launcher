@@ -70,7 +70,7 @@ class PickerTest {
         val icons = (1..20).map { "chosen\tmaison\tMaison $it\tmaison house\t\tx".replaceFirst("chosen", if (it == 1) "chosen" else "house_$it") } +
             listOf("exact\tpapiers\tCarte\tcarte identite identity cni\t\tx", "other\tapplis\tMon appli\tappli identity\t\tx")
         val catalogue = PackCatalogue.sindry(icons.asSequence(), sequenceOf("papiers\tPapiers", "maison\tMaison", "applis\tApplis"))
-        val pack = PackChoice(IconPacks.load(app, SindryPack.PACKAGE, emptySet())!!, catalogue)
+        val pack = PackChoice(IconPacks.open(app, SindryPack.PACKAGE)!!, catalogue)
         var picked = ""
         screen.runOnUiThread {
             val shell = screen.activity.shell!!
@@ -99,6 +99,9 @@ class PickerTest {
 
     @Test
     fun theDateIsLookedAtWhileTheLauncherIsShown() {
+        app.shown.complete(Unit)
+        app.icons
+        screen.waitForIdle()
         var asked = 0
         app.icons.today = { asked++; 1 }
         for (action in listOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) {

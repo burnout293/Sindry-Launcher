@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -17,13 +18,18 @@ import androidx.annotation.RequiresApi
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.burnout293.launcher.data.HomeItem
 import io.github.burnout293.launcher.data.ItemKind
 import io.github.burnout293.launcher.system.Phone
 import io.github.burnout293.launcher.ui.Root
 import io.github.burnout293.launcher.ui.Shell
 import java.util.function.Consumer
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as LauncherApp
@@ -34,8 +40,26 @@ class MainActivity : ComponentActivity() {
     /** Whether the phone can blur the wallpaper right now: Android turns it off to save energy. */
     val canBlur = MutableStateFlow(false)
     private val dayChange = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = app.icons.checkDay()
+        override fun onReceive(context: Context, intent: Intent) = app.checkDay()
     }
+
+    /** Follows the date while the launcher can be seen: coming back looks at it anyway. */
+    private fun followDay() = lifecycleScope.launch {
+        app.shown.await()
+        repeatOnLifecycle(Lifecycle.State.STARTED) {
+            registerReceiver(dayChange, IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            })
+            try {
+                app.checkDay()
+                awaitCancellation()
+            } finally {
+                unregisterReceiver(dayChange)
+            }
+        }
+    }
+
     private var blurListener: Any? = null
     private var blur = 0
 
@@ -68,6 +92,22 @@ class MainActivity : ComponentActivity() {
         // Not when Android rebuilds the screen later on.
         toUpdates.value = savedInstanceState == null && intent.action == UPDATES
         setContent { Root(this, app) }
+        followDay()
+        if (!app.shown.isCompleted) window.decorView.let { view ->
+            view.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
+                private var seen = false
+
+                override fun onDraw() {
+                    if (seen) return
+                    seen = true
+                    // A little later: this picture still has to reach the screen.
+                    view.postDelayed({
+                        view.viewTreeObserver.removeOnDrawListener(this)
+                        app.shown.complete(Unit)
+                    }, 200)
+                }
+            })
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -84,11 +124,6 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.widgets.start()
-        // Only while it can be seen: coming back looks at the date anyway.
-        registerReceiver(dayChange, IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
-            addAction(Intent.ACTION_TIME_CHANGED)
-            addAction(Intent.ACTION_TIMEZONE_CHANGED)
-        })
     }
 
     override fun onResume() {
@@ -96,7 +131,7 @@ class MainActivity : ComponentActivity() {
         app.visible = true
         returns.value++
         app.askLookAgain()
-        app.icons.checkDay()
+        app.checkDay()
         // The window has no token before it is attached.
         window.decorView.post { app.wallpaper.greet(window.decorView.windowToken) }
     }
@@ -109,7 +144,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         app.widgets.stop()
-        unregisterReceiver(dayChange)
     }
 
     override fun onDestroy() {

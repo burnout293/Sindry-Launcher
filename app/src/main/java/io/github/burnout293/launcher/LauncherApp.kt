@@ -17,6 +17,7 @@ import io.github.burnout293.launcher.system.WallpaperLink
 import io.github.burnout293.launcher.update.UpdateHost
 import io.github.burnout293.launcher.update.UpdateSetup
 import io.github.burnout293.launcher.update.Updates
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,7 +35,16 @@ class LauncherApp : Application(), UpdateHost {
     val apps by lazy {
         AppRepository(this, store, scope).also { apps -> scope.launch { apps.changed.filter { it == Hub.CORE }.collect { coreChanged() } } }
     }
-    val icons by lazy { IconLoader(this, apps, store, scope) }
+    /** Completed once the home was on the screen: what is long waits for it. */
+    val shown = CompletableDeferred<Unit>()
+    private val loader = lazy { IconLoader(this, apps, store, scope, shown) }
+    val icons by loader
+
+    /** Never the reason for the icons to start before the home is drawn. */
+    fun checkDay() {
+        if (loader.isInitialized()) icons.checkDay()
+    }
+
     val wallpaper by lazy { WallpaperLink(this, scope) }
     val news by lazy { NewsRepository(this, scope) }
     val pictures by lazy { Pictures(this) }

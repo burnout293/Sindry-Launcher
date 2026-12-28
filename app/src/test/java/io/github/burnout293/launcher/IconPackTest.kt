@@ -22,13 +22,21 @@ import io.github.burnout293.launcher.apps.AppEntry
 import io.github.burnout293.launcher.data.Config
 import io.github.burnout293.launcher.data.ConfigJson
 import io.github.burnout293.launcher.data.Uncovered
-import io.github.burnout293.launcher.icons.IconPack
 import io.github.burnout293.launcher.icons.IconPacks
 import io.github.burnout293.launcher.icons.PackCatalogue
+import io.github.burnout293.launcher.icons.IconLoader
 import io.github.burnout293.launcher.icons.PackFilter
+import io.github.burnout293.launcher.icons.PackNotes
 import io.github.burnout293.launcher.icons.SindryPack
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -140,7 +148,8 @@ class PackResources(from: Resources) : Resources(from.assets, from.displayMetric
     }
 
     override fun getXml(id: Int): XmlResourceParser {
-        val list = """<resources><item component="ComponentInfo{a.a/a.a.Main}" drawable="exact"/><item component="ComponentInfo{a.a/a.a.Old}" drawable="other"/><item component="ComponentInfo{b.b/b.b.Old}" drawable="other"/><item component="ComponentInfo{d.d/d.d.Main}" drawable="other"/><calendar component="ComponentInfo{d.d/d.d.Main}" prefix="day_"/></resources>"""
+        WithPack.read++
+        val list = """<resources><item component="ComponentInfo{a.a/a.a.Main}" drawable="exact"/><item component="ComponentInfo{a.a/a.a.Old}" drawable="other"/><item component="ComponentInfo{b.b/b.b.Old}" drawable="${WithPack.forB}"/><item component="ComponentInfo{d.d/d.d.Main}" drawable="other"/><calendar component="ComponentInfo{d.d/d.d.Main}" prefix="day_"/></resources>"""
         val parser = XmlPullParserFactory.newInstance().newPullParser().apply { setInput(list.reader()) }
         return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(XmlResourceParser::class.java)) { _, method, args ->
             if (method.name == "close") null else XmlPullParser::class.java.getMethod(method.name, *method.parameterTypes).invoke(parser, *args.orEmpty())
@@ -156,6 +165,10 @@ class WithPack : Signed() {
 
     companion object {
         var there = true
+
+        /** How many times the list of apps was read, and what it says for one of them. */
+        @Volatile var read = 0
+        var forB = "other"
     }
 }
 
@@ -175,11 +188,15 @@ class SindryPackTest {
         PretendPack.drawn = null
         Signed.core = true
         WithPack.there = true
+        WithPack.read = 0
+        WithPack.forB = "other"
+        app.shown.complete(Unit)
     }
 
-    private fun install() {
+    private fun install(updated: Long = 1) {
         shadowOf(app.packageManager).installPackage(PackageInfo().apply info@{
             packageName = SindryPack.PACKAGE
+            lastUpdateTime = updated
             applicationInfo = ApplicationInfo().apply { packageName = SindryPack.PACKAGE }
             providers = arrayOf(ProviderInfo().apply {
                 packageName = SindryPack.PACKAGE
@@ -229,12 +246,12 @@ class SindryPackTest {
 
     @Test
     fun theOrderOfTheDrawings() {
-        val pack = IconPacks.load(app, SindryPack.PACKAGE, setOf("a.a", "b.b", "c.c"))!!
+        val pack = IconPacks.filter(IconPacks.open(app, SindryPack.PACKAGE)!!, setOf("a.a", "b.b", "c.c"))!!
         assertEquals(listOf("chosen", "exact"), pack.namesFor("a.a", "a.a.Main", 5, mapOf("a.a/a.a.Main" to "chosen")))
         assertEquals("the activity was renamed", listOf("other"), pack.namesFor("b.b", "b.b.Main", 5))
         assertTrue(pack.namesFor("c.c", "c.c.Main", 5).isEmpty())
         // Another pack keeps the rule it always had.
-        val another = IconPack("another", app.resources, setOf("b.b"), PackFilter(mapOf("b.b/b.b.Old" to "other")))
+        val another = PackFilter(mapOf("b.b/b.b.Old" to "other"))
         assertTrue(another.namesFor("b.b", "b.b.Main", 5).isEmpty())
     }
 
@@ -312,16 +329,137 @@ class SindryPackTest {
         assertFalse(usual.sameAs(chosen))
     }
 
+    private val folder get() = File(app.noBackupFilesDir, "packs")
+
+    /** The launcher starts again: nothing is left in memory. */
+    private fun again(shown: CompletableDeferred<Unit> = CompletableDeferred(Unit)) =
+        IconLoader(app, app.apps, app.store, CoroutineScope(SupervisorJob() + Dispatchers.Default), shown)
+
+    @Test
+    fun theListIsReadOnlyWhenSomethingChanged() = runBlocking {
+        install()
+        val config = Config(iconPack = SindryPack.PACKAGE)
+        app.store.edit { config }
+        val icon = again().load(entry("b.b"), config).asAndroidBitmap()
+        assertEquals(1, WithPack.read)
+        assertTrue(icon.sameAs(again().load(entry("b.b"), config).asAndroidBitmap()))
+        assertEquals("noted the first time", 1, WithPack.read)
+        // An app that the notes do not know: read again, and noted for the next time.
+        until { again().run { runBlocking { load(entry("a.a"), config) } }; WithPack.read > 1 }
+        until { PackNotes(folder).filter(SindryPack.PACKAGE)?.apps.orEmpty().containsAll(listOf("a.a", "b.b")) }
+    }
+
+    @Test
+    fun anUpdatedPackIsReadAgainAfterwards() = runBlocking {
+        install()
+        val config = Config(iconPack = SindryPack.PACKAGE)
+        app.store.edit { config }
+        val before = again().load(entry("b.b"), config).asAndroidBitmap()
+        WithPack.forB = "exact"
+        install(updated = 2)
+        val shown = CompletableDeferred<Unit>()
+        val icons = again(shown)
+        assertTrue("the notes are enough for the home", before.sameAs(icons.load(entry("b.b"), config).asAndroidBitmap()))
+        assertEquals(1, WithPack.read)
+        val version = icons.version.value
+        shown.complete(Unit)
+        until { icons.version.value > version && PackNotes(folder).filter(SindryPack.PACKAGE)?.stamp == 2L }
+        assertFalse(before.sameAs(icons.load(entry("b.b"), config).asAndroidBitmap()))
+    }
+
+    @Test
+    fun nothingLongBeforeTheHomeIsShown() = runBlocking {
+        install()
+        PretendPack.drawn = "c.c/c.c.Main"
+        val config = Config(iconPack = SindryPack.PACKAGE)
+        app.store.edit { config }
+        val shown = CompletableDeferred<Unit>()
+        val icons = again(shown)
+        PretendPack.asked.clear()
+        val icon = async(Dispatchers.Default) { icons.load(entry("b.b"), config) }
+        delay(500)
+        assertTrue(WithPack.read == 0 && !icon.isCompleted && PretendPack.asked.isEmpty())
+        shown.complete(Unit)
+        icon.await()
+        assertEquals(1, WithPack.read)
+        until { "choices" in PretendPack.asked }
+    }
+
+    @Test
+    fun damagedNotesAreMadeAgain() = runBlocking {
+        val notes = PackNotes(folder)
+        val filter = PackFilter(mapOf("a.a/a.a.Main" to "exact"), mapOf("d.d/d.d.Main" to "day_"), setOf("a.a", "d.d"), 7, true)
+        notes.keep(SindryPack.PACKAGE, filter)
+        notes.filter(SindryPack.PACKAGE)!!.let {
+            assertEquals(listOf(filter.icons, filter.days, filter.apps, filter.stamp), listOf(it.icons, it.days, it.apps, it.stamp))
+            assertEquals("still for the other activities", listOf("day_3"), it.namesFor("d.d", "d.d.New", 3))
+        }
+        val file = File(folder, "${SindryPack.PACKAGE}.tsv")
+        val good = file.readText()
+        for (bad in listOf("", "\n", good.dropLast(5), good.replace("exact", "other"), good.lines().first(), "du texte")) {
+            file.writeText(bad)
+            assertNull(bad, notes.filter(SindryPack.PACKAGE))
+        }
+        install()
+        val config = Config(iconPack = SindryPack.PACKAGE)
+        app.store.edit { config }
+        again().load(entry("a.a"), config)
+        assertEquals(1, WithPack.read)
+        assertEquals(1L, notes.filter(SindryPack.PACKAGE)!!.stamp)
+    }
+
+    @Test
+    fun withoutThePackTheUsualIconAndNoNotes() = runBlocking {
+        install()
+        val config = Config(iconPack = SindryPack.PACKAGE)
+        app.store.edit { config }
+        again().load(entry("a.a"), config)
+        PackNotes(folder).keepOutline("c.c/c.c.Main", "x", 1, byteArrayOf(1))
+        WithPack.there = false
+        shadowOf(app.packageManager).deletePackage(SindryPack.PACKAGE)
+        val icons = again()
+        val usual = icons.load(entry("a.a"), Config()).asAndroidBitmap()
+        assertTrue(usual.sameAs(icons.load(entry("a.a"), config).asAndroidBitmap()))
+        until { folder.walk().none { it.isFile } }
+    }
+
+    @Test
+    fun theProvisionalDrawingIsThereAtOnceTheNextTime() = runBlocking {
+        install()
+        PretendPack.drawn = "c.c/c.c.Main"
+        val config = Config(iconPack = SindryPack.PACKAGE)
+        app.store.edit { config }
+        val one = entry("c.c")
+        val first = again()
+        first.load(one, config)
+        until { runBlocking { first.load(one, config) }; first.isOutline(one, config) }
+        PretendPack.asked.clear()
+        val next = again(CompletableDeferred())
+        val picture = next.load(one, config).asAndroidBitmap()
+        assertTrue(next.isOutline(one, config))
+        assertEquals(Color.GREEN, picture.getPixel(picture.width / 2, picture.height / 2))
+        assertFalse("outline" in PretendPack.asked)
+        // Another version of the app, or of the pack, has to be drawn again.
+        val notes = PackNotes(folder)
+        notes.keepOutline("x.x/x.x.Main", "v1", 1, byteArrayOf(1))
+        assertNull(notes.outlineOf("x.x/x.x.Main", "v2", 1))
+        assertNull(notes.outlineOf("x.x/x.x.Main", "v1", 2))
+        notes.forgetOutlines("x")
+        assertTrue("another app with a name that starts alike", notes.outlineOf("x.x/x.x.Main", "v1", 1) != null)
+        notes.forgetOutlines("x.x")
+        assertNull(notes.outlineOf("x.x/x.x.Main", "v1", 1))
+    }
+
     @Test
     fun theDayPassesBeforeTheFixedDrawing() {
-        val days = PackFilter(mapOf("d.d/d.d.Main" to "other"), mapOf("d.d/d.d.Main" to "day_"))
-        for (pkg in listOf(SindryPack.PACKAGE, "another")) {
-            val pack = IconPack(pkg, app.resources, setOf("d.d"), days)
+        fun days(loose: Boolean) = PackFilter(mapOf("d.d/d.d.Main" to "other"), mapOf("d.d/d.d.Main" to "day_"), loose = loose)
+        for (loose in listOf(true, false)) {
+            val pack = days(loose)
             assertEquals(listOf("day_1", "other"), pack.namesFor("d.d", "d.d.Main", 1))
             assertEquals("the choice of the user first", "chosen", pack.namesFor("d.d", "d.d.Main", 1, mapOf("d.d/d.d.Main" to "chosen")).first())
             assertFalse(pack.followsDay("a.a", "a.a.Main"))
         }
-        assertEquals("a renamed activity", listOf("day_31", "other"), IconPack(SindryPack.PACKAGE, app.resources, setOf("d.d"), days).namesFor("d.d", "d.d.New", 31))
+        assertEquals("a renamed activity", listOf("day_31", "other"), days(true).namesFor("d.d", "d.d.New", 31))
     }
 
     @Test

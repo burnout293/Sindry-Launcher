@@ -13,29 +13,33 @@ import org.xmlpull.v1.XmlPullParserFactory
 
 data class PackInfo(val pkg: String, val label: String)
 
-/** What a pack gives to apps, "package/activity" to a drawing. [days]: to the start of the name of 31 drawings, one for each day of the month. */
-class PackFilter(val icons: Map<String, String>, val days: Map<String, String> = emptyMap())
-
-/** An installed icon pack, with the drawings it gives to [apps]: a pack knows tens of thousands of others. */
-class IconPack(val pkg: String, private val resources: Resources, val apps: Set<String>, private val filter: PackFilter) {
-    private val sindry get() = pkg == SindryPack.PACKAGE
-
+/**
+ * What a pack gives to [apps], "package/activity" to a drawing: it knows tens of thousands of others.
+ * [days]: to the start of the name of 31 drawings, one for each day of the month. [stamp]: when the pack was last updated.
+ * [loose]: what it has for one activity of an app suits the others.
+ */
+class PackFilter(
+    val icons: Map<String, String>, val days: Map<String, String> = emptyMap(), val apps: Set<String> = emptySet(), val stamp: Long = 0, loose: Boolean = false,
+) {
     // An app often only renames its activity. The drawing its other activities have most often is the best guess.
-    private val byApp: Map<String, String> = mostly(filter.icons)
-    private val daysByApp: Map<String, String> = mostly(filter.days)
+    private val byApp = if (loose) mostly(icons) else emptyMap()
+    private val daysByApp = if (loose) mostly(days) else emptyMap()
 
-    private fun mostly(names: Map<String, String>) = if (!sindry) emptyMap() else names.entries.groupBy({ it.key.substringBefore('/') }, { it.value })
+    private fun mostly(names: Map<String, String>) = names.entries.groupBy({ it.key.substringBefore('/') }, { it.value })
         .mapValues { (_, all) -> all.groupingBy { it }.eachCount().maxBy { it.value }.key }
 
     /** The drawings that suit an app on this [day] of the month, best first. [choices]: those the user made in the pack itself. */
     fun namesFor(app: String, cls: String, day: Int, choices: Map<String, String> = emptyMap()): List<String> {
         val key = "$app/$cls"
-        return listOfNotNull(choices[key], filter.days[key]?.let { it + day }, filter.icons[key], daysByApp[app]?.let { it + day }, byApp[app]).distinct()
+        return listOfNotNull(choices[key], days[key]?.let { it + day }, icons[key], daysByApp[app]?.let { it + day }, byApp[app]).distinct()
     }
 
     /** Whether its icon may change from one day to the next. */
-    fun followsDay(app: String, cls: String) = "$app/$cls" in filter.days || app in daysByApp
+    fun followsDay(app: String, cls: String) = "$app/$cls" in days || app in daysByApp
+}
 
+/** An installed icon pack. [stamp]: when it was last updated. */
+class IconPack(val pkg: String, val resources: Resources, val stamp: Long) {
     fun drawable(name: String): Drawable? {
         val id = resources.getIdentifier(name, "drawable", pkg)
         if (id == 0) return null
@@ -67,10 +71,17 @@ object IconPacks {
         null
     }
 
-    fun load(context: Context, pkg: String, apps: Set<String>): IconPack? {
-        val resources = resources(context, pkg) ?: return null
-        return filter(resources, pkg) { it.substringBefore('/') in apps }?.let { IconPack(pkg, resources, apps, it) }
+    fun open(context: Context, pkg: String): IconPack? = resources(context, pkg)?.let { IconPack(pkg, it, stamp(context, pkg)) }
+
+    private fun stamp(context: Context, pkg: String) = try {
+        context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime
+    } catch (_: PackageManager.NameNotFoundException) {
+        0
     }
+
+    /** What the pack has for [apps]. Seconds of work on a slow phone: see [PackNotes]. Null when it says nothing of apps. */
+    fun filter(pack: IconPack, apps: Set<String>): PackFilter? =
+        filter(pack.resources, pack.pkg) { it.substringBefore('/') in apps }?.let { PackFilter(it.icons, it.days, apps, pack.stamp, pack.pkg == SindryPack.PACKAGE) }
 
     /** Everything the pack lets the user choose. Up to several megabytes: only while an icon is being chosen. */
     fun catalogue(context: Context, pkg: String): PackCatalogue? {
@@ -113,10 +124,12 @@ object IconPacks {
         val icons = LinkedHashMap<String, String>()
         val days = HashMap<String, String>()
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            if (parser.eventType != XmlPullParser.START_TAG || (parser.name != "item" && parser.name != "calendar")) continue
+            if (parser.eventType != XmlPullParser.START_TAG) continue
+            val tag = parser.name
+            if (tag != "item" && tag != "calendar") continue
             val key = componentKey(parser.getAttributeValue(null, "component") ?: continue) ?: continue
             if (!keep(key)) continue
-            if (parser.name == "item") icons.putIfAbsent(key, parser.getAttributeValue(null, "drawable") ?: continue)
+            if (tag == "item") icons.putIfAbsent(key, parser.getAttributeValue(null, "drawable") ?: continue)
             else days.putIfAbsent(key, parser.getAttributeValue(null, "prefix")?.ifEmpty { null } ?: continue)
         }
         return PackFilter(icons, days)
