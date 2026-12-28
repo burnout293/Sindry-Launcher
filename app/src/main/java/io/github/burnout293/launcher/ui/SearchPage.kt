@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -214,14 +213,11 @@ private fun Title(text: Int) = Text(stringResource(text), Modifier.padding(top =
 @Composable
 private fun Grid(apps: List<AppEntry>, runner: Runner) {
     val shell = LocalShell.current
-    BoxWithConstraints {
-        val most = (maxWidth.value / 4 - 2) / ICON_BOX
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            apps.chunked(4).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { entry -> AppCell(entry, Modifier.weight(1f), { shell.show(Sheet.App(entry.key)) }, most = most) { runner.open(entry) } }
-                    repeat(4 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
-                }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        apps.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { entry -> AppCell(entry, Modifier.weight(1f), { shell.show(Sheet.App(entry.key)) }) { runner.open(entry) } }
+                repeat(4 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
             }
         }
     }

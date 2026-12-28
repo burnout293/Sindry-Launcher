@@ -172,21 +172,6 @@ class WithPack : Signed() {
     }
 }
 
-/** An app, as Android describes it to a launcher. */
-fun entry(app: android.content.Context, pkg: String): AppEntry {
-    val activity = ActivityInfo().apply {
-        packageName = pkg
-        name = "$pkg.Main"
-        applicationInfo = ApplicationInfo().apply { packageName = pkg }
-    }
-    // What Android gives a launcher for each app; its constructors are not public.
-    val states = Class.forName("android.content.pm.IncrementalStatesInfo")
-    val inner = Class.forName("android.content.pm.LauncherActivityInfoInternal").getDeclaredConstructor(ActivityInfo::class.java, states, UserHandle::class.java)
-        .newInstance(activity, org.robolectric.shadow.api.Shadow.newInstanceOf(states), Process.myUserHandle())
-    val info = LauncherActivityInfo::class.java.declaredConstructors.first { it.parameterCount == 2 }.apply { isAccessible = true }.newInstance(app, inner) as LauncherActivityInfo
-    return AppEntry("$pkg/$pkg.Main", pkg, ComponentName(pkg, "$pkg.Main"), Process.myUserHandle(), info, emptySet())
-}
-
 /** Which icon an app gets, with Sindry Icon Pack, without it, and when it does not answer. */
 @RunWith(RobolectricTestRunner::class)
 @org.robolectric.annotation.Config(application = LauncherApp::class, sdk = [34], shadows = [WithPack::class])
@@ -224,7 +209,19 @@ class SindryPackTest {
         Robolectric.buildContentProvider(PretendPack::class.java).create(SindryPack.AUTHORITY)
     }
 
-    private fun entry(pkg: String) = entry(app, pkg)
+    private fun entry(pkg: String): AppEntry {
+        val activity = ActivityInfo().apply {
+            packageName = pkg
+            name = "$pkg.Main"
+            applicationInfo = ApplicationInfo().apply { packageName = pkg }
+        }
+        // What Android gives a launcher for each app; its constructors are not public.
+        val states = Class.forName("android.content.pm.IncrementalStatesInfo")
+        val inner = Class.forName("android.content.pm.LauncherActivityInfoInternal").getDeclaredConstructor(ActivityInfo::class.java, states, UserHandle::class.java)
+            .newInstance(activity, org.robolectric.shadow.api.Shadow.newInstanceOf(states), Process.myUserHandle())
+        val info = LauncherActivityInfo::class.java.declaredConstructors.first { it.parameterCount == 2 }.apply { isAccessible = true }.newInstance(app, inner) as LauncherActivityInfo
+        return AppEntry("$pkg/$pkg.Main", pkg, ComponentName(pkg, "$pkg.Main"), Process.myUserHandle(), info, emptySet())
+    }
 
     private fun until(done: () -> Boolean) {
         val end = System.currentTimeMillis() + 10_000
@@ -309,10 +306,10 @@ class SindryPackTest {
         until { "choices" in PretendPack.asked }
         until { icons.version.value > 0 }
         val one = entry("c.c")
-        val first = icons.load(one, config).icon.asAndroidBitmap()
+        val first = icons.load(one, config).asAndroidBitmap()
         until { icons.isOutline(one, config) }
-        assertFalse(first.sameAs(icons.cached(one, config)!!.icon.asAndroidBitmap()))
-        assertEquals(Color.GREEN, icons.cached(one, config)!!.icon.asAndroidBitmap().run { getPixel(width / 2, height / 2) })
+        assertFalse(first.sameAs(icons.cached(one, config)!!.asAndroidBitmap()))
+        assertEquals(Color.GREEN, icons.cached(one, config)!!.asAndroidBitmap().run { getPixel(width / 2, height / 2) })
         // Not for an app that the pack knows, nor when the user wants the grey icon.
         PretendPack.asked.clear()
         icons.load(entry("a.a"), config)
@@ -325,9 +322,9 @@ class SindryPackTest {
     fun aDrawingThatLeftGivesTheUsualIcon() = runBlocking {
         install()
         val config = Config(iconPack = SindryPack.PACKAGE)
-        val usual = app.icons.load(entry("a.a"), config).icon.asAndroidBitmap()
-        val lost = app.icons.load(entry("a.a"), config.copy(iconOverrides = mapOf("a.a/a.a.Main" to "pack:${SindryPack.PACKAGE}/gone"))).icon.asAndroidBitmap()
-        val chosen = app.icons.load(entry("a.a"), config.copy(iconOverrides = mapOf("a.a/a.a.Main" to "pack:${SindryPack.PACKAGE}/chosen"))).icon.asAndroidBitmap()
+        val usual = app.icons.load(entry("a.a"), config).asAndroidBitmap()
+        val lost = app.icons.load(entry("a.a"), config.copy(iconOverrides = mapOf("a.a/a.a.Main" to "pack:${SindryPack.PACKAGE}/gone"))).asAndroidBitmap()
+        val chosen = app.icons.load(entry("a.a"), config.copy(iconOverrides = mapOf("a.a/a.a.Main" to "pack:${SindryPack.PACKAGE}/chosen"))).asAndroidBitmap()
         assertTrue(usual.sameAs(lost))
         assertFalse(usual.sameAs(chosen))
     }
@@ -336,16 +333,16 @@ class SindryPackTest {
 
     /** The launcher starts again: nothing is left in memory. */
     private fun again(shown: CompletableDeferred<Unit> = CompletableDeferred(Unit)) =
-        IconLoader(app, app.apps, app.store, CoroutineScope(SupervisorJob() + Dispatchers.Default), shown, app.wallpaper.palette)
+        IconLoader(app, app.apps, app.store, CoroutineScope(SupervisorJob() + Dispatchers.Default), shown)
 
     @Test
     fun theListIsReadOnlyWhenSomethingChanged() = runBlocking {
         install()
         val config = Config(iconPack = SindryPack.PACKAGE)
         app.store.edit { config }
-        val icon = again().load(entry("b.b"), config).icon.asAndroidBitmap()
+        val icon = again().load(entry("b.b"), config).asAndroidBitmap()
         assertEquals(1, WithPack.read)
-        assertTrue(icon.sameAs(again().load(entry("b.b"), config).icon.asAndroidBitmap()))
+        assertTrue(icon.sameAs(again().load(entry("b.b"), config).asAndroidBitmap()))
         assertEquals("noted the first time", 1, WithPack.read)
         // An app that the notes do not know: read again, and noted for the next time.
         until { again().run { runBlocking { load(entry("a.a"), config) } }; WithPack.read > 1 }
@@ -357,17 +354,17 @@ class SindryPackTest {
         install()
         val config = Config(iconPack = SindryPack.PACKAGE)
         app.store.edit { config }
-        val before = again().load(entry("b.b"), config).icon.asAndroidBitmap()
+        val before = again().load(entry("b.b"), config).asAndroidBitmap()
         WithPack.forB = "exact"
         install(updated = 2)
         val shown = CompletableDeferred<Unit>()
         val icons = again(shown)
-        assertTrue("the notes are enough for the home", before.sameAs(icons.load(entry("b.b"), config).icon.asAndroidBitmap()))
+        assertTrue("the notes are enough for the home", before.sameAs(icons.load(entry("b.b"), config).asAndroidBitmap()))
         assertEquals(1, WithPack.read)
         val version = icons.version.value
         shown.complete(Unit)
         until { icons.version.value > version && PackNotes(folder).filter(SindryPack.PACKAGE)?.stamp == 2L }
-        assertFalse(before.sameAs(icons.load(entry("b.b"), config).icon.asAndroidBitmap()))
+        assertFalse(before.sameAs(icons.load(entry("b.b"), config).asAndroidBitmap()))
     }
 
     @Test
@@ -421,8 +418,8 @@ class SindryPackTest {
         WithPack.there = false
         shadowOf(app.packageManager).deletePackage(SindryPack.PACKAGE)
         val icons = again()
-        val usual = icons.load(entry("a.a"), Config()).icon.asAndroidBitmap()
-        assertTrue(usual.sameAs(icons.load(entry("a.a"), config).icon.asAndroidBitmap()))
+        val usual = icons.load(entry("a.a"), Config()).asAndroidBitmap()
+        assertTrue(usual.sameAs(icons.load(entry("a.a"), config).asAndroidBitmap()))
         until { folder.walk().none { it.isFile } }
     }
 
@@ -438,7 +435,7 @@ class SindryPackTest {
         until { runBlocking { first.load(one, config) }; first.isOutline(one, config) }
         PretendPack.asked.clear()
         val next = again(CompletableDeferred())
-        val picture = next.load(one, config).icon.asAndroidBitmap()
+        val picture = next.load(one, config).asAndroidBitmap()
         assertTrue(next.isOutline(one, config))
         assertEquals(Color.GREEN, picture.getPixel(picture.width / 2, picture.height / 2))
         assertFalse("outline" in PretendPack.asked)
@@ -474,7 +471,7 @@ class SindryPackTest {
         suspend fun now(day: Int): Bitmap {
             icons.today = { day }
             icons.checkDay()
-            return icons.load(calendar, config).icon.asAndroidBitmap()
+            return icons.load(calendar, config).asAndroidBitmap()
         }
         val last = now(28)
         val still = icons.load(other, config)
@@ -485,7 +482,7 @@ class SindryPackTest {
         assertEquals(version + 1, icons.version.value)
         assertTrue("the others are left alone", still === icons.cached(other, config))
         val fixed = config.copy(iconOverrides = mapOf(calendar.key to "pack:${SindryPack.PACKAGE}/other"))
-        assertTrue("no drawing for this day", now(2).sameAs(icons.load(calendar, fixed).icon.asAndroidBitmap()))
+        assertTrue("no drawing for this day", now(2).sameAs(icons.load(calendar, fixed).asAndroidBitmap()))
         // An icon chosen by hand never moves.
         val chosen = icons.load(calendar, fixed)
         now(3)

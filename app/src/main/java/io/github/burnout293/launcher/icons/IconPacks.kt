@@ -49,9 +49,6 @@ class IconPack(val pkg: String, val resources: Resources, val stamp: Long) {
             null
         }
     }
-
-    /** The same drawing as lines, to choose their thickness; null when it is not made that way. */
-    fun lines(name: String): LineVector? = resources.getIdentifier(name, "drawable", pkg).takeIf { it != 0 }?.let { LineVector.read(resources, it) }
 }
 
 object IconPacks {

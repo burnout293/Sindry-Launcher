@@ -71,8 +71,6 @@ data class Config(
     val layout: HomeLayout = HomeLayout.FRAME,
     val style: LookStyle = LookStyle.GLASS,
     val shape: IconShape = IconShape.NONE,
-    val iconStyle: IconStyle = IconStyle(),
-    val myStyles: List<SavedStyle> = emptyList(),
     val uncovered: Uncovered = Uncovered.WHITE,
     val badges: BadgeMode = BadgeMode.DOT,
     val swipeMarks: Boolean = true,

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -32,14 +33,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,23 +71,20 @@ import androidx.compose.ui.zIndex
 import io.github.burnout293.launcher.R
 import io.github.burnout293.launcher.Runner
 import io.github.burnout293.launcher.apps.AppEntry
+import io.github.burnout293.launcher.data.Action
 import io.github.burnout293.launcher.data.Config
 import io.github.burnout293.launcher.data.HomeItem
 import io.github.burnout293.launcher.data.HomeLayout
 import io.github.burnout293.launcher.data.ItemKind
 import io.github.burnout293.launcher.ui.AppIcon
-import io.github.burnout293.launcher.ui.BoxOfIcons
+import io.github.burnout293.launcher.ui.FourIcons
 import io.github.burnout293.launcher.ui.Glyph
-import io.github.burnout293.launcher.ui.ICON_BOX
 import io.github.burnout293.launcher.ui.LocalApp
 import io.github.burnout293.launcher.ui.LocalConfig
-import io.github.burnout293.launcher.ui.LocalIconMotion
 import io.github.burnout293.launcher.ui.LocalLook
 import io.github.burnout293.launcher.ui.LocalShell
 import io.github.burnout293.launcher.ui.PillButton
 import io.github.burnout293.launcher.ui.Type
-import io.github.burnout293.launcher.ui.bounce
-import io.github.burnout293.launcher.ui.rememberIconMotion
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -132,18 +129,14 @@ fun HomeScreen(runner: Runner) {
             Homes.shown(config.layout, config.home, entries.map { it.key }, config.hidden)
         }
         val placement = remember(config.layout, plan, width, height) { Homes.place(config.layout, plan, width, height) }
-        val names = if (config.layout == HomeLayout.GRID || config.layout == HomeLayout.NO_DRAWER) with(density) { (Type.captionOnPicture.lineHeight * 2).toDp().value } else 0f
-        val scales = remember(placement, width, config.shape, config.iconStyle.size, names) { IconFit.scales(config.layout, placement, width, config.shape, config.iconStyle.size / 100f, names) }
         SideEffect {
-            controller.update(config, plan, placement, scales, width, height)
+            controller.update(config, plan, placement, width, height)
             shell.homePages = placement.pages
         }
         LaunchedEffect(placement.pages) {
             if (shell.x.value > placement.pages && shell.x.value < shell.searchPage) shell.go(placement.pages)
         }
 
-        val alone by remember { derivedStateOf { shell.homeAlone } }
-        val motion = rememberIconMotion(config.iconStyle, alone && config.layout != HomeLayout.MINIMAL)
         Box(Modifier.fillMaxSize().pointerInput(controller) { homeGestures(controller) }) {
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
@@ -151,9 +144,7 @@ fun HomeScreen(runner: Runner) {
                     alpha = 1f - shell.drawer.value
                 },
             ) {
-                CompositionLocalProvider(LocalIconMotion provides motion) {
-                    placement.slots.filterNot { it.docked }.forEach { slot -> key(slot.item.id) { Placed(slot, scales[slot.item.id] ?: 1f, controller, byKey, runner) } }
-                }
+                placement.slots.filterNot { it.docked }.forEach { slot -> key(slot.item.id) { Placed(slot, controller, byKey, runner) } }
             }
             val docked = placement.slots.filter { it.docked }
             Box(
@@ -173,9 +164,7 @@ fun HomeScreen(runner: Runner) {
                             .background(if (look.page == Color.Transparent) Color.White.copy(alpha = .17f) else look.page, RoundedCornerShape(24.dp)),
                     )
                 }
-                CompositionLocalProvider(LocalIconMotion provides motion) {
-                    docked.forEach { slot -> key("dock" + slot.item.id) { Placed(slot, scales[slot.item.id] ?: 1f, controller, byKey, runner) } }
-                }
+                docked.forEach { slot -> key("dock" + slot.item.id) { Placed(slot, controller, byKey, runner) } }
                 if (placement.pages > 1) PageDots(placement.pages, Modifier.align(Alignment.BottomCenter).padding(bottom = 86.dp))
             }
             Guides(controller)
@@ -187,7 +176,7 @@ fun HomeScreen(runner: Runner) {
 
 /** Puts an item at its place, and lets it glide there when the place changes. */
 @Composable
-private fun Placed(slot: Slot, size: Float, controller: HomeController, byKey: Map<String, AppEntry>, runner: Runner) {
+private fun Placed(slot: Slot, controller: HomeController, byKey: Map<String, AppEntry>, runner: Runner) {
     val config = LocalConfig.current
     val shell = LocalShell.current
     val item = slot.item
@@ -222,7 +211,7 @@ private fun Placed(slot: Slot, size: Float, controller: HomeController, byKey: M
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     val at = held ?: place.value
                     // An icon is centred on its picture: its name hangs below.
-                    val above = if (item.kind == ItemKind.APP && !fromStart || item.kind == ItemKind.GROUP && !fromStart) (4.dp + 26.dp * size).roundToPx() else box.height / 2
+                    val above = if (item.kind == ItemKind.APP && !fromStart || item.kind == ItemKind.GROUP && !fromStart) 30.dp.roundToPx() else box.height / 2
                     box.place((at.x * density).toInt() - if (fromStart) 0 else box.width / 2, (at.y * density).toInt() - above)
                 }
             }
@@ -248,11 +237,11 @@ private fun Placed(slot: Slot, size: Float, controller: HomeController, byKey: M
             } else {
                 Column(
                     // As wide as the columns allow, for names such as "Communication".
-                    Modifier.width((if (labels) (controller.width * .24f - 4f).coerceIn(78f, 94f).dp else 78.dp).coerceAtLeast(ICON_BOX.dp * size)).padding(top = 4.dp),
+                    Modifier.width(if (labels) (controller.width * .24f - 4f).coerceIn(78f, 94f).dp else 78.dp).padding(top = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Box(if (shell.editing) Modifier.border(1.dp, Color.White.copy(alpha = .45f), RoundedCornerShape(15.dp)) else Modifier.bounce(controller.touches(item.id))) {
-                        if (entry != null) AppIcon(entry, marks = swipes.keys, most = size) else GroupIcon(item.ref, byKey, size)
+                    Box(if (shell.editing) Modifier.border(1.dp, Color.White.copy(alpha = .45f), RoundedCornerShape(15.dp)) else Modifier) {
+                        if (entry != null) AppIcon(entry, marks = swipes.keys) else GroupIcon(item.ref, byKey)
                     }
                     if (labels && !slot.docked) Text(name, style = Type.captionOnPicture, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -264,10 +253,12 @@ private fun Placed(slot: Slot, size: Float, controller: HomeController, byKey: M
 }
 
 @Composable
-private fun GroupIcon(category: String, byKey: Map<String, AppEntry>, size: Float) {
+fun GroupIcon(category: String, byKey: Map<String, AppEntry>) {
     val config = LocalConfig.current
     val inside = remember(category, byKey, config.sorted, config.hidden) { byKey.values.filter { category in it.categories(config) && it.key !in config.hidden }.sortedBy { it.search }.take(4) }
-    BoxOfIcons(inside, size)
+    Box(Modifier.size(52.dp).background(Color.White.copy(alpha = .2f), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+        FourIcons(inside)
+    }
 }
 
 /** Categories of an app: chosen by the user, or guessed. */

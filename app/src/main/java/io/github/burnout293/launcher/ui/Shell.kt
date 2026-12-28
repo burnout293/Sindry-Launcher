@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.burnout293.launcher.R
 import io.github.burnout293.launcher.data.Direction
-import io.github.burnout293.launcher.data.IconStyle
 import io.github.burnout293.launcher.news.Article
 import kotlin.math.abs
 import kotlin.math.max
@@ -38,9 +37,6 @@ sealed interface Sheet {
     data object HomeMenu : Sheet
     data object Packs : Sheet
     data class Icon(val app: String) : Sheet
-    /** The name of the style [id], or of the one in use if there is none. */
-    data class StyleName(val id: String?) : Sheet
-    data class Paint(val second: Boolean) : Sheet
     data object WidgetList : Sheet
     data object Welcome : Sheet
     data class PickAction(val title: String, val current: String, val pick: (String) -> Unit) : Sheet
@@ -61,8 +57,6 @@ class Shell(private val scope: CoroutineScope, private val readingTime: (millis:
     var goal by mutableStateOf<Part?>(null)
     /** Looking for a setting, over the list or a page. */
     var searching by mutableStateOf(false)
-    /** A style that a finger is trying, not kept yet. */
-    var trying by mutableStateOf<IconStyle?>(null)
     var editing by mutableStateOf(false)
     val sheets = mutableStateListOf<Sheet>()
     var radial by mutableStateOf<Radial?>(null)
@@ -74,9 +68,6 @@ class Shell(private val scope: CoroutineScope, private val readingTime: (millis:
     data class Message(val text: String, val act: (() -> Unit)?, val label: Int = R.string.undo)
 
     data class Radial(val app: String, val x: Float, val y: Float, val direction: Direction?)
-
-    /** The home is there and nothing is over it: what moves on it may move. */
-    val homeAlone: Boolean get() = x.value >= 1f && x.value <= homePages && drawer.value == 0f && !settings && sheets.isEmpty()
 
     val searchPage: Int get() = homePages + 1
     private val firstPage: Int get() = if (hasNews) 0 else 1

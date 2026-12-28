@@ -58,9 +58,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -83,6 +81,7 @@ import io.github.burnout293.launcher.data.Config
 import io.github.burnout293.launcher.data.Engine
 import io.github.burnout293.launcher.data.HomeGesture
 import io.github.burnout293.launcher.data.HomeLayout
+import io.github.burnout293.launcher.data.IconShape
 import io.github.burnout293.launcher.data.LookStyle
 import io.github.burnout293.launcher.data.SearchOptions
 import io.github.burnout293.launcher.data.Uncovered
@@ -166,7 +165,7 @@ fun SettingsPage(activity: MainActivity, runner: Runner) {
 }
 
 @Composable
-private fun Page(title: Int, scroll: ScrollState, onBack: () -> Unit, onSearch: (() -> Unit)? = null, above: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize()) {
+private fun Page(title: Int, scroll: ScrollState, onBack: () -> Unit, onSearch: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
         GlyphButton(R.drawable.g_arrow_left, stringResource(R.string.back), onClick = onBack)
         Text(
@@ -176,13 +175,7 @@ private fun Page(title: Int, scroll: ScrollState, onBack: () -> Unit, onSearch: 
         if (onSearch != null) GlyphButton(R.drawable.g_search, stringResource(R.string.search_setting), onClick = onSearch)
     }
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // It stays in sight while the page scrolls, where there is room for both.
-    val pinned = above != null && LocalWindowInfo.current.containerSize.height > with(LocalDensity.current) { 560.dp.toPx() }
-    if (pinned) Box(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp)) { above() }
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, bottom = bottom + 32.dp)) {
-        if (above != null && !pinned) above()
-        content()
-    }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, bottom = bottom + 32.dp), content = content)
 }
 
 @Composable
@@ -301,7 +294,7 @@ private fun TopicPage(topic: Topic, activity: MainActivity, runner: Runner) {
         shine.snapTo(.2f)
         shine.animateTo(0f, tween(700, delayMillis = 900))
     }
-    Page(topic.title, scroll, onBack = { shell.show(null) }, onSearch = { shell.searching = true }, above = if (topic == Topic.ICONS) {{ IconsPreview() }} else null) {
+    Page(topic.title, scroll, onBack = { shell.show(null) }, onSearch = { shell.searching = true }) {
         topic.parts(LocalConfig.current, byCore()).forEachIndexed { i, part ->
             val here = part == shining
             Section(
@@ -361,12 +354,7 @@ private fun PartContent(part: Part, activity: MainActivity, runner: Runner) {
             SwitchLine(stringResource(R.string.swipe_marks), config.swipeMarks) { v -> edit { it.copy(swipeMarks = v) } }
         }
 
-        Part.STYLES -> StylesPart()
-        Part.SIZE -> SizePart()
-        Part.INK -> InkPart()
-        Part.COLORED -> ColoredPart()
-        Part.EFFECTS -> EffectsPart()
-        Part.MOTION -> MotionPart()
+        Part.ICONS -> IconsPreview()
 
         Part.PACK -> {
             ActionLine(R.drawable.g_palette, packName().ifEmpty { stringResource(R.string.no_pack) }, stringResource(R.string.change_pack)) { shell.show(Sheet.Packs) }
@@ -377,7 +365,13 @@ private fun PartContent(part: Part, activity: MainActivity, runner: Runner) {
             listOf(Uncovered.WHITE to stringResource(R.string.uncovered_white), Uncovered.GRAY to stringResource(R.string.icon_gray), Uncovered.ORIGINAL to stringResource(R.string.icon_original)), config.uncovered,
         ) { v -> edit { it.copy(uncovered = v) } }
 
-        Part.SHAPE -> ShapePart()
+        Part.SHAPE -> Choices(
+            listOf(
+                IconShape.NONE to stringResource(R.string.shape_none), IconShape.ROUND to stringResource(R.string.shape_round),
+                IconShape.SQUIRCLE to stringResource(R.string.shape_squircle), IconShape.DROP to stringResource(R.string.shape_drop),
+            ),
+            config.shape,
+        ) { v -> edit { it.copy(shape = v) } }
 
         Part.BADGES -> Choices(BadgeMode.entries.map { it to stringResource(it.title) }, config.badges) { v -> edit { it.copy(badges = v) } }
 

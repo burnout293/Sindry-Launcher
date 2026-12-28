@@ -1,12 +1,10 @@
 package io.github.burnout293.launcher.ui
 
-import androidx.compose.foundation.Indication
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +37,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -102,7 +101,6 @@ fun AppsGrid(tab: String, apps: List<AppEntry>, modifier: Modifier = Modifier, s
             held?.takeIf { it.moving }?.let { dropAt(cells(), it.at.x, it.at.y, it.key, joins = AppFolder.idOf(it.key) == null && AppFolder.idOf(tab) == null) }
         }
     }
-    val scale = config.iconStyle.size / 100f
     fun menu(key: String) = shell.show(AppFolder.idOf(key)?.let { Sheet.FolderEdit(it) } ?: Sheet.App(key))
     val newName = stringResource(R.string.folder)
     val nowCustom = stringResource(R.string.sort_now_custom)
@@ -173,11 +171,11 @@ fun AppsGrid(tab: String, apps: List<AppEntry>, modifier: Modifier = Modifier, s
             if (cell != null && target.place != Drop.Place.INTO) {
                 val thick = 3.dp.toPx()
                 val x = (if (target.place == Drop.Place.BEFORE) cell.x else cell.x + cell.w) - thick / 2
-                drawRoundRect(look.accent, Offset(x, cell.y + 4.dp.toPx()), Size(thick, (ICON_BOX.dp * scale).toPx() + 4.dp.toPx()), CornerRadius(thick))
+                drawRoundRect(look.accent, Offset(x, cell.y + 4.dp.toPx()), Size(thick, 56.dp.toPx()), CornerRadius(thick))
             }
         },
     ) {
-        LazyVerticalGrid(GridCells.Adaptive(maxOf(72.dp, ICON_BOX.dp * scale)), state = state, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(72.dp), state = state, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(shown, key = { it }) { key ->
                 val place = Modifier.animateItem().graphicsLayer { alpha = if (held?.key == key && held?.moving == true) .25f else 1f }
                 val entry = byKey[key]
@@ -186,19 +184,19 @@ fun AppsGrid(tab: String, apps: List<AppEntry>, modifier: Modifier = Modifier, s
             }
         }
         held?.takeIf { it.moving }?.let { drag ->
-            val half = with(density) { (ICON_BOX.dp * scale / 2).toPx() }
+            val half = with(density) { 26.dp.toPx() }
             Box(Modifier.offset { IntOffset((drag.at.x - half).roundToInt(), (drag.at.y - half * 1.5f).roundToInt()) }.graphicsLayer { scaleX = 1.14f; scaleY = 1.14f }) {
                 val entry = byKey[drag.key]
-                if (entry != null) AppIcon(entry, badge = false, most = scale) else FolderIcon(drag.key, byKey, scale)
+                if (entry != null) AppIcon(entry, badge = false) else FolderIcon(drag.key, byKey)
             }
         }
     }
 }
 
 @Composable
-private fun FolderIcon(key: String, byKey: Map<String, AppEntry>, scale: Float) {
+private fun FolderIcon(key: String, byKey: Map<String, AppEntry>) {
     val folder = LocalConfig.current.folders.firstOrNull { it.key == key }
-    BoxOfIcons(folder?.apps.orEmpty().mapNotNull { byKey[it] }.take(4), scale)
+    Box(Modifier.size(52.dp).background(Color.White.copy(alpha = .2f), RoundedCornerShape(15.dp)), Alignment.Center) { FourIcons(folder?.apps.orEmpty().mapNotNull { byKey[it] }.take(4)) }
 }
 
 @Composable
@@ -206,13 +204,12 @@ private fun FolderCell(key: String, byKey: Map<String, AppEntry>, modifier: Modi
     val config = LocalConfig.current
     val badges = LocalBadges.current
     val folder = config.folders.firstOrNull { it.key == key }
-    val touches = remember { MutableInteractionSource() }
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).held(folder?.name.orEmpty(), onLongClick, touches, onClick).padding(vertical = 4.dp),
+        modifier.clip(RoundedCornerShape(12.dp)).held(folder?.name.orEmpty(), onLongClick, onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Box(Modifier.bounce(touches)) {
-            FolderIcon(key, byKey, config.iconStyle.size / 100f)
+        Box {
+            FolderIcon(key, byKey)
             Badge(folder?.apps.orEmpty().mapNotNull { byKey[it]?.pkg }.distinct().sumOf { badges[it] ?: 0 }, Modifier.align(Alignment.TopEnd))
         }
         Text(folder?.name.orEmpty(), Modifier.padding(horizontal = 2.dp), style = Type.caption, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -220,6 +217,5 @@ private fun FolderCell(key: String, byKey: Map<String, AppEntry>, modifier: Modi
 }
 
 /** The grid itself reads long presses; screen readers still need to know about them. */
-@Composable
-fun Modifier.held(label: String, onLongClick: () -> Unit, touches: MutableInteractionSource, onClick: () -> Unit, shown: Indication? = LocalIndication.current): Modifier =
-    clickable(touches, shown, onClickLabel = label, role = Role.Button, onClick = onClick).semantics { onLongClick { onLongClick(); true } }
+fun Modifier.held(label: String, onLongClick: () -> Unit, onClick: () -> Unit): Modifier =
+    clickable(onClickLabel = label, role = Role.Button, onClick = onClick).semantics { onLongClick { onLongClick(); true } }
