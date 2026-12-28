@@ -140,6 +140,12 @@
     <string name="search_icon">Chercher une icône : maison, train…</string>
     <string name="icons_all">Tout</string>
     <string name="icons_pack">Mon pack</string>
+    <string name="icons_sindry">Sindry</string>
+    <string name="icons_categories">Toutes les catégories</string>
+    <string name="icon_provisional">Contour provisoire, dessiné par Sindry Icon Pack</string>
+    <string name="sindry_pack">Sindry Icon Pack n’est pas installé</string>
+    <string name="sindry_pack_core">Des icônes en contour blanc, à trouver par leur sens. À installer depuis Sindry Core.</string>
+    <string name="sindry_pack_github">Des icônes en contour blanc, à trouver par leur sens. À installer depuis GitHub.</string>
     <string name="icons_brands">Logos</string>
     <string name="icons_lines">Traits fins</string>
     <string name="icons_solid">Pleines</string>
@@ -302,7 +308,7 @@
     <string name="swipe_marks">Repères autour des icônes à glisser</string>
     <string name="icons">Icônes</string>
     <string name="icon_pack">Pack d’icônes</string>
-    <string name="icon_pack_why">Les packs installés depuis le Play Store apparaissent ici.</string>
+    <string name="icon_pack_why">Les packs installés sur ce téléphone apparaissent ici.</string>
     <string name="no_pack">Aucun pack</string>
     <string name="no_pack_why">Icônes en blanc automatique, en gris ou d’origine</string>
     <string name="no_pack_installed">Aucun pack trouvé sur ce téléphone.</string>

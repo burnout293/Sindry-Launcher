@@ -103,7 +103,7 @@ majeure précédente. Une version déjà publiée n'est jamais remplacée.
 |---|---|
 | `home/` | placement des icônes (`Placement.kt`), alignement et écarts (`Magnet.kt`), gestes (`HomeGestures.kt`), widgets |
 | `apps/` | applications installées, catégories automatiques, raccourcis |
-| `icons/` | packs d'icônes, bibliothèque (`IconLibrary.kt`, fichiers écrits par `tools/icons.mjs`) et dessin des icônes |
+| `icons/` | packs d'icônes, leur recherche (`PackCatalogue.kt`), lien facultatif avec Sindry Icon Pack (`SindryPack.kt`, contrat dans `docs/LAUNCHER.md` de son dépôt), bibliothèque (`IconLibrary.kt`, fichiers écrits par `tools/icons.mjs`) et dessin des icônes |
 | `search/`, `news/` | recherche, fil d'actualités |
 | `system/` | verrouillage, pastilles, lien avec le fond d'écran |
 | `update/` | nouvelles versions depuis GitHub, sans lien avec le reste ([reprise dans une autre appli](app/src/main/java/io/github/burnout293/launcher/update/README.md)) |

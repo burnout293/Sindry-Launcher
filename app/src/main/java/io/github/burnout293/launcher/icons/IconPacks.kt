@@ -13,12 +13,17 @@ import org.xmlpull.v1.XmlPullParserFactory
 
 data class PackInfo(val pkg: String, val label: String)
 
-/** An installed icon pack: the list of its drawables, and which app each is for. */
-class IconPack(val pkg: String, private val resources: Resources, private val byComponent: Map<String, String>) {
-    /** Everything it draws, for the icon picker. */
-    val names: List<String> = byComponent.values.distinct().sorted()
+/** An installed icon pack, with the drawings it gives to [apps]: a pack knows tens of thousands of others. */
+class IconPack(val pkg: String, private val resources: Resources, val apps: Set<String>, private val byComponent: Map<String, String>) {
+    private val sindry get() = pkg == SindryPack.PACKAGE
 
-    fun nameFor(pkg: String, cls: String): String? = byComponent["$pkg/$cls"]
+    // An app often only renames its activity. The drawing its other activities have most often is the best guess.
+    private val byApp: Map<String, String> = if (!sindry) emptyMap() else byComponent.entries.groupBy({ it.key.substringBefore('/') }, { it.value })
+        .mapValues { (_, names) -> names.groupingBy { it }.eachCount().maxBy { it.value }.key }
+
+    /** The drawings that suit an app, best first. [choices]: those the user made in the pack itself. */
+    fun namesFor(app: String, cls: String, choices: Map<String, String> = emptyMap()): List<String> =
+        listOfNotNull(choices["$app/$cls"], byComponent["$app/$cls"], byApp[app]).distinct()
 
     fun drawable(name: String): Drawable? {
         val id = resources.getIdentifier(name, "drawable", pkg)
@@ -45,39 +50,74 @@ object IconPacks {
             .distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
     }
 
-    fun load(context: Context, pkg: String): IconPack? {
-        val resources = try {
-            context.packageManager.getResourcesForApplication(pkg)
-        } catch (_: PackageManager.NameNotFoundException) {
-            return null
+    private fun resources(context: Context, pkg: String): Resources? = try {
+        context.packageManager.getResourcesForApplication(pkg)
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+
+    fun load(context: Context, pkg: String, apps: Set<String>): IconPack? {
+        val resources = resources(context, pkg) ?: return null
+        return filter(resources, pkg) { it.substringBefore('/') in apps }?.let { IconPack(pkg, resources, apps, it) }
+    }
+
+    /** Everything the pack lets the user choose. Up to several megabytes: only while an icon is being chosen. */
+    fun catalogue(context: Context, pkg: String): PackCatalogue? {
+        val resources = resources(context, pkg) ?: return null
+        if (pkg == SindryPack.PACKAGE) try {
+            fun <T> lines(name: String, use: (Sequence<String>) -> T) = resources.assets.open("sindry/$name.tsv").bufferedReader().useLines(use)
+            val categories = lines("categories") { it.toList() }
+            return lines("icones") { PackCatalogue.sindry(it, categories.asSequence()) }
+        } catch (e: java.io.IOException) {
+            Log.w("IconPacks", "$pkg has no list of words", e)
         }
+        val named = filter(resources, pkg) { true }?.values.orEmpty()
+        val listed = xml(resources, pkg, "drawable", ::readDrawings).orEmpty()
+        return PackCatalogue.of(listed, named).takeIf { it.icons.isNotEmpty() }
+    }
+
+    private fun filter(resources: Resources, pkg: String, keep: (String) -> Boolean) = xml(resources, pkg, "appfilter") { readFilter(it, keep) }
+
+    /** Reads a list of the pack, wherever it put it. Null when it has none. */
+    private fun <T> xml(resources: Resources, pkg: String, name: String, read: (XmlPullParser) -> T): T? {
         return try {
-            val id = resources.getIdentifier("appfilter", "xml", pkg)
-            val map = if (id != 0) {
-                resources.getXml(id).use(::readFilter)
+            val id = resources.getIdentifier(name, "xml", pkg)
+            if (id != 0) {
+                resources.getXml(id).use(read)
             } else {
-                resources.assets.open("appfilter.xml").use { stream ->
-                    readFilter(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(stream, null) })
+                resources.assets.open("$name.xml").use { stream ->
+                    read(XmlPullParserFactory.newInstance().newPullParser().apply { setInput(stream, null) })
                 }
             }
-            IconPack(pkg, resources, map)
         } catch (e: java.io.IOException) {
-            Log.w("IconPacks", "$pkg has no list of icons", e)
+            Log.w("IconPacks", "$pkg has no $name: ${e.message}")
             null
         } catch (e: XmlPullParserException) {
-            Log.w("IconPacks", "$pkg has an unreadable list of icons", e)
+            Log.w("IconPacks", "$pkg has an unreadable $name", e)
             null
         }
     }
 
-    private fun readFilter(parser: XmlPullParser): Map<String, String> {
-        val map = HashMap<String, String>()
+    fun readFilter(parser: XmlPullParser, keep: (String) -> Boolean): Map<String, String> {
+        val map = LinkedHashMap<String, String>()
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType != XmlPullParser.START_TAG || parser.name != "item") continue
             val key = componentKey(parser.getAttributeValue(null, "component") ?: continue) ?: continue
-            map.putIfAbsent(key, parser.getAttributeValue(null, "drawable") ?: continue)
+            if (keep(key)) map.putIfAbsent(key, parser.getAttributeValue(null, "drawable") ?: continue)
         }
         return map
+    }
+
+    /** drawable.xml: titles of categories, each followed by its drawings. */
+    fun readDrawings(parser: XmlPullParser): List<Pair<String, List<String>>> {
+        val all = LinkedHashMap<String, MutableList<String>>()
+        var title = ""
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType != XmlPullParser.START_TAG) continue
+            if (parser.name == "category") title = parser.getAttributeValue(null, "title").orEmpty().trim()
+            if (parser.name == "item") all.getOrPut(title) { ArrayList() } += parser.getAttributeValue(null, "drawable") ?: continue
+        }
+        return all.map { it.key to it.value }
     }
 
     /** "ComponentInfo{package/class}" to "package/class", with the full class name. */

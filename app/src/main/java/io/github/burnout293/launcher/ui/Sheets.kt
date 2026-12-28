@@ -76,9 +76,9 @@ import io.github.burnout293.launcher.data.withInFolder
 import io.github.burnout293.launcher.data.withoutFolder
 import io.github.burnout293.launcher.home.Homes
 import io.github.burnout293.launcher.home.categories
-import io.github.burnout293.launcher.icons.IconPack
 import io.github.burnout293.launcher.icons.IconPacks
 import io.github.burnout293.launcher.icons.PackInfo
+import io.github.burnout293.launcher.icons.SindryPack
 import io.github.burnout293.launcher.search.Contacts
 import io.github.burnout293.launcher.search.matching
 import io.github.burnout293.launcher.system.BadgeService
@@ -505,15 +505,23 @@ private fun IconSheet(key: String) {
     val config = LocalConfig.current
     val entry = remember(key) { app.apps.find(key) } ?: return
     val now = config.iconOverrides[key]
-    val pack by produceState<IconPack?>(null, config.iconPack) { value = config.iconPack.takeIf { it.isNotEmpty() }?.let { app.icons.pack(it) } }
+    val version by app.icons.version.collectAsState()
+    val provisional = remember(version, now, config.iconPack, config.uncovered) { app.icons.isOutline(entry, config) }
+    suspend fun open(pkg: String): PackChoice? = app.icons.pack(pkg)?.let { pack -> app.icons.catalogue(pkg)?.let { PackChoice(pack, it) } }
+    val pack by produceState<PackChoice?>(null, config.iconPack, version) { value = config.iconPack.takeIf { it.isNotEmpty() }?.let { open(it) } }
+    // Also offered to those who use another pack: only its drawings chosen here are used.
+    val sindry by produceState<PackChoice?>(null, config.iconPack, version) { value = if (config.iconPack == SindryPack.PACKAGE) null else open(SindryPack.PACKAGE) }
     fun choose(value: String?) = app.store.edit { it.copy(iconOverrides = if (value == null) it.iconOverrides - key else it.iconOverrides + (key to value)) }
     Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp)) {
         Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AppIcon(entry, badge = false)
-            Text(entry.label, style = Type.heading)
+            Column {
+                Text(entry.label, style = Type.heading)
+                if (provisional) Text(stringResource(R.string.icon_provisional), style = Type.small, color = LocalLook.current.dim)
+            }
         }
         // The name the app gives itself says more about its logo than the one the user chose.
-        IconPicker(entry.own, pack, onPick = { choose(it); shell.closeSheet() }) {
+        IconPicker(entry.own, pack, sindry, onPick = { choose(it); shell.closeSheet() }) {
             Choices(
                 listOf(null to stringResource(R.string.icon_auto), "white" to stringResource(R.string.icon_white), "gray" to stringResource(R.string.icon_gray), "original" to stringResource(R.string.icon_original)),
                 if (now != null && ':' in now) "" else now,

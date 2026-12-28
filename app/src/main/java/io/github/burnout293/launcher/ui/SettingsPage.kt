@@ -86,6 +86,7 @@ import io.github.burnout293.launcher.data.LookStyle
 import io.github.burnout293.launcher.data.SearchOptions
 import io.github.burnout293.launcher.data.Uncovered
 import io.github.burnout293.launcher.icons.IconPacks
+import io.github.burnout293.launcher.icons.SindryPack
 import io.github.burnout293.launcher.link.Hub
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
@@ -193,20 +194,24 @@ private fun TopicList(scroll: ScrollState, activity: MainActivity, runner: Runne
     }
 }
 
+/** In French, nothing is singular: "0 application". Android counts as in the language of the phone, which may be another one. */
+@Composable
+private fun counted(id: Int, count: Int, vararg more: Any) = pluralStringResource(id, count.coerceAtLeast(1), count, *more)
+
 /** What is chosen in [topic] now, in a few words. */
 @Composable
 private fun state(topic: Topic, activity: MainActivity, runner: Runner): String {
     val config = LocalConfig.current
     return when (topic) {
-        Topic.SETUP -> setupSteps(activity, runner).let { steps -> pluralStringResource(R.plurals.steps_done, steps.count { it.done }, steps.count { it.done }, steps.size) }
+        Topic.SETUP -> setupSteps(activity, runner).let { steps -> counted(R.plurals.steps_done, steps.count { it.done }, steps.size) }
         Topic.HOME -> stringResource(R.string.state_layout, stringResource(config.layout.title))
         Topic.GESTURES -> stringResource(R.string.state_gesture, runner.label(config.gesture(HomeGesture.DOUBLE_TAP)).replaceFirstChar { it.lowercase() })
         Topic.ICONS -> {
             val pack = packName().ifEmpty { stringResource(R.string.no_pack) }
             if (BuildConfig.SERVICES) stringResource(R.string.state_icons, pack, stringResource(config.badges.title).lowercase()) else pack
         }
-        Topic.APPS -> pluralStringResource(R.plurals.count_categories, config.categories.size, config.categories.size) + ", " + pluralStringResource(R.plurals.count_hidden, config.hidden.size, config.hidden.size)
-        Topic.SEARCH -> config.search.run { listOf(contacts, apps, calculator, system, web) }.let { all -> pluralStringResource(R.plurals.count_sources, all.count { it }, all.count { it }, all.size) }
+        Topic.APPS -> counted(R.plurals.count_categories, config.categories.size) + ", " + counted(R.plurals.count_hidden, config.hidden.size)
+        Topic.SEARCH -> config.search.run { listOf(contacts, apps, calculator, system, web) }.let { all -> counted(R.plurals.count_sources, all.count { it }, all.size) }
         Topic.NEWS -> stringResource(if (config.news) R.string.state_news else R.string.state_no_news)
         Topic.LOOK -> if (byCore().look) stringResource(R.string.state_core) else stringResource(config.style.title)
         Topic.UPDATES -> {
@@ -351,7 +356,10 @@ private fun PartContent(part: Part, activity: MainActivity, runner: Runner) {
 
         Part.ICONS -> IconsPreview()
 
-        Part.PACK -> ActionLine(R.drawable.g_palette, packName().ifEmpty { stringResource(R.string.no_pack) }, stringResource(R.string.change_pack)) { shell.show(Sheet.Packs) }
+        Part.PACK -> {
+            ActionLine(R.drawable.g_palette, packName().ifEmpty { stringResource(R.string.no_pack) }, stringResource(R.string.change_pack)) { shell.show(Sheet.Packs) }
+            SindryPackOffer(activity, runner)
+        }
 
         Part.UNCOVERED -> Choices(
             listOf(Uncovered.WHITE to stringResource(R.string.uncovered_white), Uncovered.GRAY to stringResource(R.string.icon_gray), Uncovered.ORIGINAL to stringResource(R.string.icon_original)), config.uncovered,
@@ -457,6 +465,18 @@ private fun Immersive() {
     val store = LocalApp.current.store
     SwitchLine(stringResource(R.string.immersive), LocalConfig.current.immersive) { v -> store.edit { it.copy(immersive = v) } }
     Hint(stringResource(R.string.immersive_why))
+}
+
+/** One quiet line, only while Sindry Icon Pack is not there. */
+@Composable
+private fun SindryPackOffer(activity: MainActivity, runner: Runner) {
+    val returns by activity.returns.collectAsState()
+    val packages = activity.packageManager
+    val absent = remember(returns) { runCatching { packages.getApplicationInfo(SindryPack.PACKAGE, 0) }.isFailure }
+    val core = remember(returns) { packages.getLaunchIntentForPackage(Hub.CORE) }
+    if (absent) ActionLine(R.drawable.g_download, stringResource(R.string.sindry_pack), stringResource(if (core != null) R.string.sindry_pack_core else R.string.sindry_pack_github)) {
+        if (core != null) runner.start(core) else runner.openLink(SindryPack.GITHUB)
+    }
 }
 
 @Composable

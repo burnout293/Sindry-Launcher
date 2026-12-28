@@ -75,7 +75,7 @@ class PretendHub : ContentProvider() {
 
 /** Robolectric says yes to everyone: here, only an app is of its own family, and Core when [core] is true. */
 @Implements(className = "android.app.ApplicationPackageManager")
-class Signed : ShadowApplicationPackageManager() {
+open class Signed : ShadowApplicationPackageManager() {
     @Implementation
     override fun checkSignatures(one: Int, other: Int) = if (one == other) PackageManager.SIGNATURE_MATCH else PackageManager.SIGNATURE_NO_MATCH
 

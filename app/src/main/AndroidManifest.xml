@@ -25,9 +25,10 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
-    <!-- Asked for updates and look, when it is there. -->
+    <!-- Asked, when they are there, for updates and look, and for icons. -->
     <queries>
         <package android:name="io.github.burnout293.core" />
+        <package android:name="io.github.burnout293.iconpack" />
     </queries>
 
     <uses-feature
