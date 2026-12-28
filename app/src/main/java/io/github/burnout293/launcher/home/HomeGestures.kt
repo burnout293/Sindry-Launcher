@@ -25,6 +25,9 @@ sealed interface Hit {
 interface HomeTouch {
     val editing: Boolean
     fun hit(at: Offset): Hit?
+
+    /** A finger is there; nobody knows yet what for. */
+    fun touched(hit: Hit?) = Unit
     fun hasSwipe(hit: Hit?, direction: Direction): Boolean
     fun widgetScrolls(hit: Hit?): Boolean
     val opensDrawer: Boolean
@@ -62,6 +65,7 @@ private enum class Mode { WAIT, LIFTED, HELD, ICON, PAGES, DRAWER, VERTICAL, TWO
 suspend fun PointerInputScope.homeGestures(touch: HomeTouch) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
     val hit = touch.hit(down.position)
+    touch.touched(hit)
     val onWidget = (hit as? Hit.Item)?.item?.kind == ItemKind.WIDGET
     val tracker = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
     val deadline = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis

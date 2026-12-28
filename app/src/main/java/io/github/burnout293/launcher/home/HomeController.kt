@@ -1,6 +1,8 @@
 package io.github.burnout293.launcher.home
 
 import android.graphics.Rect
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -45,6 +47,20 @@ class HomeController(
     /** Measured size of each item. */
     val sizes = HashMap<String, Offset>()
 
+    /** How large each icon is, compared to the usual size. */
+    private var scales = emptyMap<String, Float>()
+
+    fun scale(id: String) = scales[id] ?: 1f
+
+    /** What touches each item, for the icons that answer to it. */
+    private val touches = HashMap<String, MutableInteractionSource>()
+
+    fun touches(id: String): MutableInteractionSource = touches.getOrPut(id) { MutableInteractionSource() }
+
+    override fun touched(hit: Hit?) {
+        if (hit is Hit.Item && !editing) touches[hit.item.id]?.tryEmit(PressInteraction.Press(Offset.Zero))
+    }
+
     var drag by mutableStateOf<Drag?>(null)
         private set
     var resize by mutableStateOf<Resize?>(null)
@@ -68,7 +84,8 @@ class HomeController(
     private var lastTapAt = Offset.Zero
     private var lastFlip = 0L
 
-    fun update(config: Config, plan: HomePlan, placement: Placement, width: Float, height: Float) {
+    fun update(config: Config, plan: HomePlan, placement: Placement, scales: Map<String, Float>, width: Float, height: Float) {
+        this.scales = scales
         this.config = config
         this.plan = plan
         slots = placement.slots
@@ -105,7 +122,7 @@ class HomeController(
             val dy = finger.y - c.y
             val size = sizes[slot.item.id] ?: Offset(64f, 56f)
             val inside = when (slot.item.kind) {
-                ItemKind.APP, ItemKind.GROUP -> if (config.layout == HomeLayout.MINIMAL) dx in -12f..size.x + 12f && abs(dy) < size.y / 2 else abs(dx) < 37f && dy in -32f..(size.y - 28f).coerceIn(32f, 58f)
+                ItemKind.APP, ItemKind.GROUP -> if (config.layout == HomeLayout.MINIMAL) dx in -12f..size.x + 12f && abs(dy) < size.y / 2 else touches(slot.item, dx, dy, size.y)
                 ItemKind.CLOCK -> if (config.layout == HomeLayout.MINIMAL) dx in 0f..size.x && abs(dy) < size.y / 2 else abs(dx) < size.x / 2 && abs(dy) < size.y / 2
                 ItemKind.WIDGET -> {
                     if (editing) side(slot.item, dx, dy)?.let { return Hit.Side(slot.item, it) }
@@ -115,6 +132,13 @@ class HomeController(
             if (inside) return Hit.Item(slot.item, slot.docked)
         }
         return null
+    }
+
+    /** Around an icon and over its name. Never less than 64 dp across, however small the icons are. */
+    private fun touches(item: HomeItem, dx: Float, dy: Float, height: Float): Boolean {
+        val scale = scale(item.id)
+        val half = IconFit.extent(item.kind, config.shape) / 2 * scale + 1
+        return abs(dx) < maxOf(37f, half) && dy in -maxOf(32f, half)..(height - 2 - 26 * scale).coerceIn(32f, maxOf(58f, half + 32))
     }
 
     /** The handles are in the middle of each side, and easier to catch from outside the widget. */
@@ -139,7 +163,8 @@ class HomeController(
     private fun bounds(item: HomeItem): Rect? {
         val slot = slots.firstOrNull { it.item.id == item.id } ?: return null
         val x = if (slot.docked) slot.x else centre(slot).x - (shell.x.value - 1f) * width
-        return Rect(((x - 26) * density).roundToInt(), ((slot.y - 26) * density).roundToInt(), ((x + 26) * density).roundToInt(), ((slot.y + 26) * density).roundToInt())
+        val half = 26 * scale(item.id)
+        return Rect(((x - half) * density).roundToInt(), ((slot.y - half) * density).roundToInt(), ((x + half) * density).roundToInt(), ((slot.y + half) * density).roundToInt())
     }
 
     fun activate(item: HomeItem) = when (item.kind) {

@@ -1,25 +1,16 @@
 package io.github.burnout293.launcher.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,11 +18,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import io.github.burnout293.launcher.BuildConfig
 import io.github.burnout293.launcher.data.HomeLayout
 import io.github.burnout293.launcher.data.ItemKind
 import io.github.burnout293.launcher.home.Homes
@@ -178,33 +167,6 @@ fun NewsPreview(modifier: Modifier = Modifier) {
             small.box(22f, y + 44f, 180f, 15f)
             small.box(22f, y + 72f, 120f, 11f, look.dim)
             small.box(276f, y + 16f, 102f, 80f, look.card, 10f)
-        }
-    }
-}
-
-/** Some of the user's apps as the launcher draws them now, two of them with a badge where there are any. */
-@Composable
-fun IconsPreview() {
-    val app = LocalApp.current
-    val config = LocalConfig.current
-    val wallpaper by app.wallpaper.accent.collectAsState()
-    val installed by app.apps.apps.collectAsState()
-    val usual = usualApps()
-    val shown = remember(installed, usual, config.hidden, config.iconOverrides) {
-        val byKey = installed.orEmpty().associateBy { it.key }
-        // An icon chosen by hand does not follow the settings of this page.
-        (usual + byKey.keys).distinct().mapNotNull(byKey::get).filter { it.key !in config.hidden && it.key !in config.iconOverrides }.distinctBy { it.pkg }.take(5)
-    }
-    val badges = remember(shown) {
-        if (BuildConfig.SERVICES) listOfNotNull(shown.getOrNull(1)?.let { it.pkg to 1 }, shown.getOrNull(3)?.let { it.pkg to 3 }).toMap() else emptyMap()
-    }
-    CompositionLocalProvider(LocalBadges provides badges) {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).drawBehind { waves(wallpaper) }.padding(vertical = 18.dp, horizontal = 6.dp).clearAndSetSemantics {},
-            horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (shown.isEmpty()) Box(Modifier.padding(26.dp))
-            shown.forEach { AppIcon(it) }
         }
     }
 }

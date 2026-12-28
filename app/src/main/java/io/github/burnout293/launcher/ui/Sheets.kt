@@ -104,6 +104,8 @@ fun SheetContent(sheet: Sheet, activity: MainActivity, runner: Runner) = when (s
     Sheet.HomeMenu -> HomeMenu(runner)
     Sheet.Packs -> PacksSheet()
     is Sheet.Icon -> IconSheet(sheet.app)
+    is Sheet.StyleName -> StyleNameSheet(sheet.id)
+    is Sheet.Paint -> PaintSheet(sheet.second)
     Sheet.WidgetList -> WidgetListSheet(activity)
     Sheet.Welcome -> WelcomeSheet(activity, runner)
     is Sheet.PickAction -> PickActionSheet(sheet, runner)
@@ -506,7 +508,7 @@ private fun IconSheet(key: String) {
     val entry = remember(key) { app.apps.find(key) } ?: return
     val now = config.iconOverrides[key]
     val version by app.icons.version.collectAsState()
-    val provisional = remember(version, now, config.iconPack, config.uncovered) { app.icons.isOutline(entry, config) }
+    val provisional = remember(version, app.icons.cacheKey(entry, config)) { app.icons.isOutline(entry, config) }
     suspend fun open(pkg: String): PackChoice? = app.icons.pack(pkg)?.let { pack -> app.icons.catalogue(pkg)?.let { PackChoice(pack, it) } }
     val pack by produceState<PackChoice?>(null, config.iconPack, version) { value = config.iconPack.takeIf { it.isNotEmpty() }?.let { open(it) } }
     // Also offered to those who use another pack: only its drawings chosen here are used.

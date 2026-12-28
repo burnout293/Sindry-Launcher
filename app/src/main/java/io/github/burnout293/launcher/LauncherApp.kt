@@ -37,7 +37,7 @@ class LauncherApp : Application(), UpdateHost {
     }
     /** Completed once the home was on the screen: what is long waits for it. */
     val shown = CompletableDeferred<Unit>()
-    private val loader = lazy { IconLoader(this, apps, store, scope, shown) }
+    private val loader = lazy { IconLoader(this, apps, store, scope, shown, wallpaper.palette) }
     val icons by loader
 
     /** Never the reason for the icons to start before the home is drawn. */

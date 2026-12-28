@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
+import io.github.burnout293.launcher.icons.IconPaint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,12 @@ class WallpaperLink(private val context: Context, private val scope: CoroutineSc
     /** Main colour of the wallpaper in place, when Android knows it. */
     val accent: StateFlow<Int?> = _accent.asStateFlow()
 
+    /** The colours of the wallpaper, three at most, and whether it is a light picture. */
+    data class Palette(val colors: List<Int> = emptyList(), val light: Boolean = false)
+
+    private val _palette = MutableStateFlow(Palette())
+    val palette: StateFlow<Palette> = _palette.asStateFlow()
+
     init {
         if (Build.VERSION.SDK_INT >= 27) watchColors()
     }
@@ -41,6 +48,9 @@ class WallpaperLink(private val context: Context, private val scope: CoroutineSc
     private fun watchColors() {
         fun read(colors: WallpaperColors?) {
             _accent.value = colors?.primaryColor?.toArgb()
+            _palette.value = if (colors == null) Palette() else listOfNotNull(colors.primaryColor, colors.secondaryColor, colors.tertiaryColor).map { it.toArgb() }.let { all ->
+                Palette(all, if (Build.VERSION.SDK_INT >= 31) colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 else IconPaint.bright(all[0]) > .7f)
+            }
         }
         manager.addOnColorsChangedListener({ colors, which ->
             if (which and WallpaperManager.FLAG_SYSTEM != 0) read(colors)

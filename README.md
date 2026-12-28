@@ -13,7 +13,8 @@ catégories, un glissé différent dans chaque direction. Usage personnel, sans 
 | **Applications** | rangées seules par catégorie, catégories modifiables, applications à renommer, une application dans autant de catégories qu'on veut, tri récentes, A à Z ou personnalisé, dossiers |
 | **Recherche** | contacts, applications et leurs raccourcis, web, calculs, réglages du téléphone |
 | **Actualités** | page de gauche, articles de Sindry News si elle est installée, avec ses thèmes et ses sources à régler sur place, sinon fil standard ([contrat](docs/SINDRY-NEWS.md)) |
-| **Icônes** | packs du Play Store, plus de 22 000 icônes et logos libres dans l'application (recherche en français, sans Internet), blanc automatique pour les autres, forme, pastilles, choix appli par appli |
+| **Icônes** | packs du Play Store, plus de 22 000 icônes et logos libres dans l'application (recherche en français, sans Internet), blanc automatique pour les autres, pastilles, choix appli par appli |
+| **Style des icônes** | un seul réglage pour toutes : taille, épaisseur du trait (Sindry Icon Pack), couleur, dégradé, teintes du fond d'écran ou de l'appli, fond, ombre, halo, relief, animations ; styles prêts et styles à soi |
 | **Mises à jour** | depuis les versions publiées ici : automatique (écran éteint), prévenir ou ne rien faire ; données mobiles au choix |
 | **Et aussi** | applications cachées derrière l'empreinte, sauvegarde dans un fichier, trois styles |
 
@@ -103,7 +104,7 @@ majeure précédente. Une version déjà publiée n'est jamais remplacée.
 |---|---|
 | `home/` | placement des icônes (`Placement.kt`), alignement et écarts (`Magnet.kt`), gestes (`HomeGestures.kt`), widgets |
 | `apps/` | applications installées, catégories automatiques, raccourcis |
-| `icons/` | packs d'icônes, leur recherche (`PackCatalogue.kt`), notes gardées d'un démarrage à l'autre (`PackNotes.kt`), lien facultatif avec Sindry Icon Pack (`SindryPack.kt`, contrat dans `docs/LAUNCHER.md` de son dépôt), bibliothèque (`IconLibrary.kt`, fichiers écrits par `tools/icons.mjs`) et dessin des icônes |
+| `icons/` | packs d'icônes, leur recherche (`PackCatalogue.kt`), notes gardées d'un démarrage à l'autre (`PackNotes.kt`), lien facultatif avec Sindry Icon Pack (`SindryPack.kt`, contrat dans `docs/LAUNCHER.md` de son dépôt), bibliothèque (`IconLibrary.kt`, fichiers écrits par `tools/icons.mjs`) dessin des icônes (`IconLoader.kt`) et leur style (`IconPaint.kt`, `LineVector.kt`) |
 | `search/`, `news/` | recherche, fil d'actualités |
 | `system/` | verrouillage, pastilles, lien avec le fond d'écran |
 | `update/` | nouvelles versions depuis GitHub, sans lien avec le reste ([reprise dans une autre appli](app/src/main/java/io/github/burnout293/launcher/update/README.md)) |

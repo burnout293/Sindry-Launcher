@@ -1,11 +1,16 @@
 package io.github.burnout293.launcher.ui
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +20,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -32,27 +37,41 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -60,8 +79,7 @@ import androidx.compose.ui.unit.dp
 import io.github.burnout293.launcher.R
 import io.github.burnout293.launcher.apps.AppEntry
 import io.github.burnout293.launcher.data.BadgeMode
-import io.github.burnout293.launcher.data.Direction
-import io.github.burnout293.launcher.data.IconShape
+import kotlin.math.roundToInt
 
 @Composable
 fun Glyph(@DrawableRes id: Int, label: String?, modifier: Modifier = Modifier, size: Dp = 22.dp, tint: Color = Color.White) =
@@ -123,6 +141,65 @@ fun SwitchLine(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
+/** A number to slide between two ends. [onMove] follows the finger, [onChange] is what it chose. */
+@Composable
+fun Slide(
+    text: String, value: Float, range: ClosedFloatingPointRange<Float>, step: Float, say: (Float) -> String, enabled: Boolean = true, track: Brush? = null, onMove: (Float) -> Unit = {}, onChange: (Float) -> Unit,
+) {
+    val look = LocalLook.current
+    var held by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(value) { held = null }
+    val shown = held ?: value
+    val now by rememberUpdatedState(value)
+    val move by rememberUpdatedState(onMove)
+    val change by rememberUpdatedState(onChange)
+    var width by remember { mutableFloatStateOf(1f) }
+    val button = with(LocalDensity.current) { 22.dp.toPx() }
+    fun at(x: Float) = stepped(range.start + (x - button / 2) / (width - button) * (range.endInclusive - range.start), range, step)
+    fun hold(next: Float) {
+        if (next != (held ?: now)) move(next)
+        held = next
+    }
+    fun release(next: Float) {
+        held = next.takeIf { it != now }
+        change(next)
+    }
+    var x by remember { mutableFloatStateOf(0f) }
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp).alpha(if (enabled) 1f else .4f)) {
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.spacedBy(12.dp)) {
+            Text(text, Modifier.weight(1f), style = Type.body)
+            Text(say(shown), style = Type.label)
+        }
+        Box(
+            Modifier.fillMaxWidth().height(44.dp).onSizeChanged { width = it.width.toFloat() }
+                // A thing of its own for screen readers, even in a sheet that gathers what it holds.
+                .semantics(mergeDescendants = true) {
+                    contentDescription = text
+                    stateDescription = say(shown)
+                    progressBarRangeInfo = ProgressBarRangeInfo(shown, range, ((range.endInclusive - range.start) / step).roundToInt() - 1)
+                    if (enabled) setProgress { asked -> stepped(asked, range, step).let { if (it == now) false else { change(it); true } } } else disabled()
+                }
+                .then(
+                    if (!enabled) Modifier else Modifier.pointerInput(range, step) { detectTapGestures { release(at(it.x)) } }.draggable(
+                        rememberDraggableState { x += it; hold(at(x)) }, Orientation.Horizontal, onDragStarted = { x = it.x; hold(at(x)) }, onDragStopped = { held?.let(::release) },
+                    ),
+                )
+                .drawBehind {
+                    val middle = size.height / 2
+                    val part = ((shown - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+                    val spot = button / 2 + part * (size.width - button)
+                    fun rail(brush: Brush, to: Float, thick: Float) = drawLine(brush, Offset(button / 2, middle), Offset(to, middle), thick, StrokeCap.Round)
+                    if (track != null) rail(track, size.width - button / 2, 8.dp.toPx()) else {
+                        rail(SolidColor(look.rule), size.width - button / 2, 4.dp.toPx())
+                        rail(SolidColor(Color.White), spot, 4.dp.toPx())
+                    }
+                    if (track != null) drawCircle(Color(0xFF10151D), button / 2 + 2.dp.toPx(), Offset(spot, middle))
+                    drawCircle(look.accent, button / 2, Offset(spot, middle))
+                },
+        )
+    }
+}
+
 /** A setting whose value opens a list. */
 @Composable
 fun ValueLine(text: String, value: String, onClick: () -> Unit) = Row(
@@ -179,53 +256,6 @@ fun Field(
     }
 }
 
-private val DROP = RoundedCornerShape(topStartPercent = 50, topEndPercent = 50, bottomEndPercent = 50, bottomStartPercent = 18)
-
-/** The icon of an app, with its shape, its badge and the marks of its swipes. */
-@Composable
-fun AppIcon(entry: AppEntry, modifier: Modifier = Modifier, marks: Set<Direction> = emptySet(), badge: Boolean = true) {
-    val icons = LocalApp.current.icons
-    val config = LocalConfig.current
-    val version by icons.version.collectAsState()
-    val picture by produceState(icons.cached(entry, config), entry.key, entry.source, version, config.iconPack, config.uncovered, config.iconOverrides[entry.key]) {
-        value = icons.load(entry, config)
-    }
-    val shape: Shape? = when (config.shape) {
-        IconShape.NONE -> null
-        IconShape.ROUND -> CircleShape
-        IconShape.SQUIRCLE -> RoundedCornerShape(30)
-        IconShape.DROP -> DROP
-    }
-    Box(modifier.size(52.dp), contentAlignment = Alignment.Center) {
-        if (shape != null) Box(Modifier.size(50.dp).background(Color(0x990E1420), shape))
-        picture?.let { Image(it, null, Modifier.size(if (shape == null) 46.dp else 35.dp)) }
-        if (marks.isNotEmpty() && config.swipeMarks) SwipeMarks(marks)
-        if (badge) Badge(LocalBadges.current[entry.pkg] ?: 0, Modifier.align(Alignment.TopEnd))
-    }
-}
-
-/** Small arrows on the sides where a swipe does something. */
-@Composable
-private fun SwipeMarks(marks: Set<Direction>) = Canvas(Modifier.size(60.dp)) {
-    val half = size.width / 2
-    val wing = 2.6.dp.toPx()
-    marks.forEach { mark ->
-        val (dx, dy) = when (mark) {
-            Direction.UP -> 0f to -1f
-            Direction.DOWN -> 0f to 1f
-            Direction.LEFT -> -1f to 0f
-            Direction.RIGHT -> 1f to 0f
-        }
-        val tip = Offset(half + dx * (half - 1.dp.toPx()), half + dy * (half - 1.dp.toPx()))
-        for (side in intArrayOf(-1, 1)) {
-            drawLine(
-                Color.White.copy(alpha = .8f), tip, Offset(tip.x - dx * wing + dy * side * wing, tip.y - dy * wing + dx * side * wing),
-                strokeWidth = 1.3.dp.toPx(), cap = StrokeCap.Round,
-            )
-        }
-    }
-}
-
 @Composable
 fun Badge(count: Int, modifier: Modifier = Modifier) {
     val look = LocalLook.current
@@ -242,18 +272,16 @@ fun Badge(count: Int, modifier: Modifier = Modifier) {
 
 /** An app in a list: icon and name. [movable] in [AppsGrid], which reads long presses itself. */
 @Composable
-fun AppCell(entry: AppEntry, modifier: Modifier = Modifier, onLongClick: () -> Unit, movable: Boolean = false, onClick: () -> Unit) = Column(
-    modifier.clip(RoundedCornerShape(12.dp)).then(if (movable) Modifier.held(entry.label, onLongClick, onClick) else Modifier.pressable(entry.label, onClick, onLongClick)).padding(vertical = 4.dp),
-    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
-) {
-    AppIcon(entry)
-    Text(entry.label, Modifier.padding(horizontal = 2.dp), style = Type.caption, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-}
-
-/** What is inside a group or a folder, in small. */
-@Composable
-fun FourIcons(apps: List<AppEntry>) = Column {
-    apps.chunked(2).forEach { row -> Row { row.forEach { Box(Modifier.size(22.dp), Alignment.Center) { AppIcon(it, Modifier.requiredSize(52.dp).graphicsLayer { scaleX = .42f; scaleY = .42f }, badge = false) } } } }
+fun AppCell(entry: AppEntry, modifier: Modifier = Modifier, onLongClick: () -> Unit, movable: Boolean = false, most: Float = Float.MAX_VALUE, onClick: () -> Unit) {
+    val touches = remember { MutableInteractionSource() }
+    Box(modifier.then(if (movable) Modifier.held(entry.label, onLongClick, touches, onClick, null) else Modifier.pressable(entry.label, onClick, onLongClick, touches, null))) {
+        // Only the ripple keeps to the cell: a halo or a jump goes past it.
+        Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)).indication(touches, LocalIndication.current))
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            AppIcon(entry, Modifier.bounce(touches), most = most)
+            Text(entry.label, Modifier.padding(horizontal = 2.dp), style = Type.caption, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 /** Something to do, in a menu. */

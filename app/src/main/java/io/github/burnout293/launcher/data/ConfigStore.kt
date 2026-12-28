@@ -71,7 +71,7 @@ class ConfigStore(context: Context, scope: CoroutineScope) {
         } catch (_: IllegalArgumentException) {
             return false
         }
-        _config.value = config.portable().copy(welcomed = true)
+        _config.value = config.portable().copy(welcomed = true, iconStyle = config.iconStyle.sane(), myStyles = config.myStyles.map { it.copy(style = it.style.sane()) })
         return true
     }
 
