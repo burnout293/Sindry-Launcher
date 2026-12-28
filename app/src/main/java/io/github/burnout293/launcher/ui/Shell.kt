@@ -37,6 +37,8 @@ sealed interface Sheet {
     data object Hidden : Sheet
     data object HomeMenu : Sheet
     data object Packs : Sheet
+    data object HandIcons : Sheet
+    data object NewPack : Sheet
     data class Icon(val app: String) : Sheet
     /** The name of the style [id], or of the one in use if there is none. */
     data class StyleName(val id: String?) : Sheet

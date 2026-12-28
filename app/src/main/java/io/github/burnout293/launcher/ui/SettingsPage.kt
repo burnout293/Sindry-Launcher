@@ -203,7 +203,7 @@ private fun TopicList(scroll: ScrollState, activity: MainActivity, runner: Runne
 
 /** In French, nothing is singular: "0 application". Android counts as in the language of the phone, which may be another one. */
 @Composable
-private fun counted(id: Int, count: Int, vararg more: Any) = pluralStringResource(id, count.coerceAtLeast(1), count, *more)
+internal fun counted(id: Int, count: Int, vararg more: Any) = pluralStringResource(id, count.coerceAtLeast(1), count, *more)
 
 /** What is chosen in [topic] now, in a few words. */
 @Composable
@@ -372,6 +372,8 @@ private fun PartContent(part: Part, activity: MainActivity, runner: Runner) {
             ActionLine(R.drawable.g_palette, packName().ifEmpty { stringResource(R.string.no_pack) }, stringResource(R.string.change_pack)) { shell.show(Sheet.Packs) }
             SindryPackOffer(activity, runner)
         }
+
+        Part.HAND -> HandIconsPart()
 
         Part.UNCOVERED -> Choices(
             listOf(Uncovered.WHITE to stringResource(R.string.uncovered_white), Uncovered.GRAY to stringResource(R.string.icon_gray), Uncovered.ORIGINAL to stringResource(R.string.icon_original)), config.uncovered,
